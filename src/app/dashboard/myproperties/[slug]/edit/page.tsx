@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { BE_URL } from "@/configs/config";
 import PropertyTabs, {
   type PropertyData,
-} from "@/components/dashboard/propertyTabs"; // ✅ Import tipe dari sumber aslinya
+} from "@/components/dashboard/propertyTabs";
 
 export default function EditPropertyPage() {
   const params = useParams();

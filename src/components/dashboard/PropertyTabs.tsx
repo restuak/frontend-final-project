@@ -4,7 +4,7 @@ import { useState, ChangeEvent } from "react";
 import { BE_URL } from "@/configs/config";
 import Image from "next/image";
 
-// 🔹 Tipe data property yang digunakan di seluruh dashboard
+// Tipe data property yang digunakan di seluruh dashboard
 export interface PropertyData {
   slug: string;
   name: string;
@@ -30,7 +30,7 @@ export default function PropertyForm({ property }: PropertyFormProps) {
   const [preview, setPreview] = useState<string>(form.header_photo);
   const [saving, setSaving] = useState(false);
 
-  // 🔸 Handle input changes (text/textarea)
+  // Handle input changes (text/textarea)
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ): void => {
@@ -38,7 +38,7 @@ export default function PropertyForm({ property }: PropertyFormProps) {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  // 🔸 Handle image upload ke Cloudinary
+  // Handle image upload ke Cloudinary
   const handleImageUpload = async (
     e: ChangeEvent<HTMLInputElement>
   ): Promise<void> => {
@@ -72,7 +72,7 @@ export default function PropertyForm({ property }: PropertyFormProps) {
     }
   };
 
-  // 🔸 Simpan perubahan ke backend
+  // Simpan perubahan ke backend
   const handleSave = async (): Promise<void> => {
     setSaving(true);
     try {

@@ -29,7 +29,7 @@ export default function MyPropertiesView() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
-  // ✅ gunakan useCallback supaya tidak warning missing deps
+  // useCallback supaya tidak warning missing deps
   const fetchProperties = useCallback(async () => {
     try {
       const res = await fetch(
