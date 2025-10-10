@@ -3,7 +3,9 @@ export interface UserProfile {
   first_name: string;
   last_name: string;
   email: string;
-  phone_number?: string;
-  avatar?: string;
-  isVerified: boolean;
+  role: string;
+  avatar?: string | null;
+  phone_number?: string | null; 
+  created_at?: string;
+  updated_at?: string;
 }

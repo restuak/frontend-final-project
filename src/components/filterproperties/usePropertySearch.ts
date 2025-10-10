@@ -1,21 +1,27 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import axios from "axios";
 import { BE_URL } from "@/configs/config";
 import { PropsParams } from "@/interface/property.types";
 
-
 const PER_PAGE = 5;
 const MAX_PRICE = 2_500_000;
+
+interface PropertyResponse {
+  data?: PropsParams[];
+  items?: PropsParams[];
+  total?: number;
+  success?: boolean;
+}
 
 export function useSearchProperties() {
   const searchParams = useSearchParams();
 
-  //  Inisialisasi dari query URL
-  const [city, setCity] = useState(searchParams.get("city") ?? "");
-  const [category, setCategory] = useState(
+  // Inisialisasi dari query URL
+  const [city, setCity] = useState<string>(searchParams.get("city") ?? "");
+  const [category, setCategory] = useState<string>(
     searchParams.get("category") ?? "all"
   );
   const [facilities, setFacilities] = useState<string[]>(
@@ -23,7 +29,7 @@ export function useSearchProperties() {
       ? searchParams.get("facilities")!.split(",")
       : []
   );
-  const [maxPrice, setMaxPrice] = useState(
+  const [maxPrice, setMaxPrice] = useState<number>(
     searchParams.get("maxPrice")
       ? Number(searchParams.get("maxPrice"))
       : MAX_PRICE
@@ -37,19 +43,20 @@ export function useSearchProperties() {
   const [guests, setGuests] = useState<number>(
     searchParams.get("guests") ? Number(searchParams.get("guests")) : 1
   );
-  const [currentPage, setCurrentPage] = useState(
+  const [currentPage, setCurrentPage] = useState<number>(
     searchParams.get("page") ? Number(searchParams.get("page")) : 1
   );
 
   // Data
   const [properties, setProperties] = useState<PropsParams[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [totalPages, setTotalPages] = useState<number>(1);
 
-  const fetchProperties = async () => {
+  // ✅ Gunakan useCallback agar stabil & aman untuk dependency useEffect
+  const fetchProperties = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
-      const params: any = {
+      const params: Record<string, string | number> = {
         take: PER_PAGE,
         skip: (currentPage - 1) * PER_PAGE,
       };
@@ -62,24 +69,22 @@ export function useSearchProperties() {
       if (endDate) params.endDate = endDate;
       if (guests) params.guests = guests;
 
-      const { data } = await axios.get(`${BE_URL}api/properties/`, {
-        params,
-      });
+      const { data } = await axios.get<PropertyResponse>(
+        `${BE_URL}api/properties/`,
+        { params }
+      );
 
-      const results: PropsParams [] = data?.items ?? data?.data ?? [];
+      const results = data?.items ?? data?.data ?? [];
       setProperties(results);
-      setTotalPages(Math.ceil((data?.total ?? results.length) / PER_PAGE));
-    } catch (err) {
-      console.error("Error fetching properties:", err);
+      const total = data?.total ?? results.length;
+      setTotalPages(Math.ceil(total / PER_PAGE));
+    } catch (error) {
+      console.error("Error fetching properties:", error);
       setProperties([]);
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchProperties();
-     }, [
+  }, [
     city,
     category,
     facilities,
@@ -90,7 +95,11 @@ export function useSearchProperties() {
     currentPage,
   ]);
 
-  const resetFilters = () => {
+  useEffect(() => {
+    fetchProperties();
+  }, [fetchProperties]);
+
+  const resetFilters = (): void => {
     setCity("");
     setCategory("all");
     setFacilities([]);

@@ -21,10 +21,10 @@ export default function DatePicker({
 
   const handleSelect = (range: DateRange | undefined) => {
     if (range) {
-      setDateRange([
-        range.from?.toISOString() || "",
-        range.to?.toISOString() || "",
-      ]);
+      setDateRange({
+        startDate: range.from ?? null,
+        endDate: range.to ?? null,
+      });
     }
   };
 
@@ -37,8 +37,8 @@ export default function DatePicker({
         <Calendar
           mode="range"
           selected={{
-            from: dateRange[0] ? new Date(dateRange[0]) : undefined,
-            to: dateRange[1] ? new Date(dateRange[1]) : undefined,
+            from: dateRange?.startDate ?? undefined,
+            to: dateRange?.endDate ?? undefined,
           }}
           onSelect={handleSelect}
           numberOfMonths={2}

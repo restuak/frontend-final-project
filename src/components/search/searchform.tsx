@@ -8,59 +8,84 @@ import LocationPicker from "./location";
 import DatePicker from "./date";
 import GuestPicker from "./guest";
 
-export default function SearchForm() {
-  const { location, dateRange, guests } = useSearchStore();
+/* ---------- SAFE TYPE ---------- */
+interface SearchStoreState {
+  city: string;
+  dateRange: {
+    startDate: string | null;
+    endDate: string | null;
+  };
+  guests: {
+    adults: number;
+    children: number;
+  };
+}
 
-  // state popup
+export default function SearchForm() {
+  // ✅ aman: ubah nama interface supaya gak bentrok dengan global
+  const { city, dateRange, guests } =
+    useSearchStore() as unknown as SearchStoreState;
+
   const [openLocation, setOpenLocation] = useState(false);
   const [openDate, setOpenDate] = useState(false);
   const [openGuest, setOpenGuest] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    console.log("Lokasi:", location);
+    console.log("Lokasi:", city);
     console.log("Tanggal:", dateRange);
     console.log("Tamu:", guests);
   };
+
+  const formatDateRange = (): string => {
+    if (!dateRange.startDate || !dateRange.endDate) return "Pilih Tanggal";
+    const start = new Date(dateRange.startDate).toLocaleDateString("id-ID");
+    const end = new Date(dateRange.endDate).toLocaleDateString("id-ID");
+    return `${start} - ${end}`;
+  };
+
+  const totalGuests = guests.adults + guests.children;
 
   return (
     <form
       onSubmit={handleSubmit}
       className="bg-white rounded-xl shadow-lg w-full max-w-md p-4 space-y-3"
     >
-      {/* Location */}
+      {/* Lokasi */}
       <Button
         type="button"
         variant="outline"
         className="w-full justify-start"
         onClick={() => setOpenLocation(true)}
       >
-        {location || "Pilih Lokasi"}
+        {city || "Pilih Lokasi"}
       </Button>
       <LocationPicker
         open={openLocation}
         onClose={() => setOpenLocation(false)}
       />
 
-      {/* Date */}
+      {/* Tanggal */}
       <Button
         type="button"
         variant="outline"
         className="w-full justify-start"
         onClick={() => setOpenDate(true)}
       >
-        {dateRange ? `${dateRange[0]} - ${dateRange[1]}` : "Pilih Tanggal"}
+        {formatDateRange()}
       </Button>
       <DatePicker open={openDate} onClose={() => setOpenDate(false)} />
 
-      {/* Guest */}
+      {/* Tamu */}
       <Button
         type="button"
         variant="outline"
         className="w-full justify-start"
         onClick={() => setOpenGuest(true)}
       >
-        {guests ? `${guests} Tamu` : "Pilih Jumlah Tamu"}
+        {totalGuests > 0
+          ? `${totalGuests} Tamu (${guests.adults} Dewasa, ${guests.children} Anak)`
+          : "Pilih Jumlah Tamu"}
       </Button>
       <GuestPicker open={openGuest} onClose={() => setOpenGuest(false)} />
 

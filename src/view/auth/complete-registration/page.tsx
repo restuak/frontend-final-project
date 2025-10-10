@@ -26,7 +26,7 @@ export default function CompleteRegistrationView() {
     last_name: "",
     password: "",
     confirmPassword: "",
-    role: UserRole.USER, 
+    role: UserRole.USER,
   });
 
   const [errors, setErrors] = useState<
@@ -37,14 +37,21 @@ export default function CompleteRegistrationView() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [apiSuccess, setApiSuccess] = useState<string | null>(null);
 
+  /* -------------------------------------------
+   *  Validate token existence from query param
+   * ------------------------------------------ */
   useEffect(() => {
     if (!token) {
       setBootError("Token not found. Please open the link from your email.");
     }
   }, [token]);
 
+  /* -------------------------------------------
+   *  Form Validation (frontend)
+   * ------------------------------------------ */
   const validate = (): boolean => {
     const fieldErrs: Partial<Record<keyof FormState, string>> = {};
+
     if (!form.first_name.trim())
       fieldErrs.first_name = "First name is required.";
     if (!form.last_name.trim()) fieldErrs.last_name = "Last name is required.";
@@ -54,10 +61,11 @@ export default function CompleteRegistrationView() {
       password: form.password,
       confirmPassword: form.confirmPassword,
     });
+
     if (!pass.success) {
-      pass.error.issues.forEach((iss) => {
-        const key = iss.path[0] as "password" | "confirmPassword";
-        fieldErrs[key] = iss.message;
+      pass.error.issues.forEach((issue) => {
+        const key = issue.path[0] as keyof PasswordInput;
+        fieldErrs[key] = issue.message;
       });
     }
 
@@ -65,7 +73,12 @@ export default function CompleteRegistrationView() {
     return Object.keys(fieldErrs).length === 0;
   };
 
-  const onSubmit = async (e: React.FormEvent) => {
+  /* -------------------------------------------
+   *  Submit Handler
+   * ------------------------------------------ */
+  const onSubmit = async (
+    e: React.FormEvent<HTMLFormElement>
+  ): Promise<void> => {
     e.preventDefault();
     setApiError(null);
     setApiSuccess(null);
@@ -87,11 +100,13 @@ export default function CompleteRegistrationView() {
       };
 
       await axios.post(`${BE_URL}api/auth/complete-registration`, payload);
-
       setApiSuccess("Registration completed successfully.");
-      setTimeout(() => router.push("/auth/signin"), 1000);
+
+      setTimeout(() => {
+        router.push("/auth/signin");
+      }, 1000);
     } catch (err) {
-      const e = err as AxiosError<any>;
+      const e = err as AxiosError<{ message?: string }>;
       setApiError(
         e.response?.data?.message ||
           e.message ||
@@ -102,6 +117,9 @@ export default function CompleteRegistrationView() {
     }
   };
 
+  /* -------------------------------------------
+   *  JSX UI
+   * ------------------------------------------ */
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#FFFAFA] px-4 mt-24">
       <div className="w-full max-w-md bg-white p-8 rounded-2xl shadow-xl">
@@ -138,11 +156,9 @@ export default function CompleteRegistrationView() {
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={() =>
-                  setForm((p) => ({ ...p, role: "USER" as UserRole }))
-                }
+                onClick={() => setForm((p) => ({ ...p, role: UserRole.USER }))}
                 className={`flex-1 flex items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm transition ${
-                  form.role === "USER"
+                  form.role === UserRole.USER
                     ? "bg-[#C53678] text-white border-[#C53678]"
                     : "bg-white text-[#25171A] border-[#F2E3E7] hover:border-[#C53678]"
                 }`}
@@ -153,10 +169,10 @@ export default function CompleteRegistrationView() {
               <button
                 type="button"
                 onClick={() =>
-                  setForm((p) => ({ ...p, role: "TENANT" as UserRole }))
+                  setForm((p) => ({ ...p, role: UserRole.TENANT }))
                 }
                 className={`flex-1 flex items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm transition ${
-                  form.role === "TENANT"
+                  form.role === UserRole.TENANT
                     ? "bg-[#C53678] text-white border-[#C53678]"
                     : "bg-white text-[#25171A] border-[#F2E3E7] hover:border-[#C53678]"
                 }`}

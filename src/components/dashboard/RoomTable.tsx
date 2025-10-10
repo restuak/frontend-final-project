@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BE_URL } from "@/configs/config";
 
 interface Room {
@@ -11,38 +11,74 @@ interface Room {
   description: string;
 }
 
+interface ApiResponse {
+  success?: boolean;
+  data?: { rooms?: Room[] };
+  message?: string;
+}
+
 export default function RoomTable({ propertySlug }: { propertySlug: string }) {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchRooms = async () => {
+  /** Fetch Rooms */
+  const fetchRooms = useCallback(async () => {
     try {
       const res = await fetch(`${BE_URL}api/properties/${propertySlug}`);
-      const data = await res.json();
-      if (data.success) setRooms(data.data.rooms || []);
-    } catch (err) {
-      console.error("Failed to load rooms", err);
+      const data: unknown = await res.json();
+
+      if (
+        typeof data === "object" &&
+        data !== null &&
+        "success" in data &&
+        (data as ApiResponse).success
+      ) {
+        const api = data as ApiResponse;
+        setRooms(api.data?.rooms ?? []);
+      }
+    } catch (error) {
+      const msg =
+        error instanceof Error ? error.message : "Failed to load rooms";
+      console.error(msg);
     } finally {
       setLoading(false);
     }
-  };
+  }, [propertySlug]);
 
+  /** Delete Room */
   const deleteRoom = async (roomId: string) => {
-    if (!confirm("Are you sure want to delete this room?")) return;
+    const confirmDelete = window.confirm(
+      "Are you sure want to delete this room?"
+    );
+    if (!confirmDelete) return;
+
     try {
-      await fetch(`${BE_URL}api/properties/${propertySlug}/rooms/${roomId}`, {
-        method: "DELETE",
-      });
-      fetchRooms();
-    } catch (err) {
-      console.error("Failed to delete room", err);
+      const res = await fetch(
+        `${BE_URL}api/properties/${propertySlug}/rooms/${roomId}`,
+        { method: "DELETE" }
+      );
+
+      if (!res.ok) {
+        const data = (await res.json()) as { message?: string };
+        throw new Error(data.message || "Failed to delete room");
+      }
+
+      await fetchRooms(); // refresh list
+    } catch (error) {
+      const msg =
+        error instanceof Error ? error.message : "Failed to delete room";
+      console.error(msg);
     }
   };
 
+  /** Effect */
   useEffect(() => {
-    if (propertySlug) fetchRooms();
-  }, [propertySlug]);
+    if (propertySlug) {
+      void fetchRooms();
+    }
+  }, [propertySlug, fetchRooms]);
 
+  /** Render */
   if (loading) return <p className="text-center mt-4">Loading rooms...</p>;
 
   return (
@@ -50,6 +86,7 @@ export default function RoomTable({ propertySlug }: { propertySlug: string }) {
       <h3 className="text-lg font-semibold mb-3 text-[#25171A]">
         Rooms List ({rooms.length})
       </h3>
+
       {rooms.length === 0 ? (
         <p className="text-gray-500 text-sm">No rooms found.</p>
       ) : (

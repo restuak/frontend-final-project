@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import axios from "axios";
@@ -8,8 +8,8 @@ import { MapPin, ChevronLeft, ChevronRight } from "lucide-react";
 import { PropertyParams } from "@/interface/property.types";
 import { BE_URL } from "@/configs/config";
 
-const TAKE = 50; 
-const VISIBLE_COUNT = 10; 
+const TAKE = 50;
+const VISIBLE_COUNT = 10;
 
 export default function PropertiesShowcase() {
   const [properties, setProperties] = useState<PropertyParams[]>([]);
@@ -19,48 +19,62 @@ export default function PropertiesShowcase() {
   const [city, setCity] = useState<string | null>(null);
   const [page, setPage] = useState(0);
 
-  const fetchProperties = async (opts?: {
-    city?: string;
-    category?: string;
-  }) => {
-    setLoading(true);
-    try {
-      const params: any = { take: TAKE, sort: "rating_desc" };
-      if (opts?.city) params.city = opts.city;
-      if (opts?.category && opts.category !== "all")
-        params.category = opts.category;
+  // ✅ gunakan useCallback agar tidak jadi missing deps di useEffect
+  const fetchProperties = useCallback(
+    async (opts?: { city?: string; category?: string }) => {
+      setLoading(true);
+      try {
+        const params: Record<string, string | number> = {
+          take: TAKE,
+          sort: "rating_desc",
+        };
 
-      const { data } = await axios.get(`${BE_URL}api/properties`, {
-        params,
-        headers: { "Cache-Control": "no-store" },
-      });
+        if (opts?.city) params.city = opts.city;
+        if (opts?.category && opts.category !== "all")
+          params.category = opts.category;
 
-      let results: PropertyParams[] = data?.items ?? data?.data ?? [];
+        const { data } = await axios.get(`${BE_URL}api/properties`, {
+          params,
+          headers: { "Cache-Control": "no-store" },
+        });
 
-      // filter properti yang punya gambar
-      results = results.filter((p) => p.imageUrl && p.imageUrl.trim() !== "");
+        let results: PropertyParams[] = Array.isArray(data?.items)
+          ? data.items
+          : Array.isArray(data?.data)
+          ? data.data
+          : [];
 
-      setProperties(results);
-      setPage(0);
+        // filter properti yang punya gambar
+        results = results.filter(
+          (p) => typeof p.imageUrl === "string" && p.imageUrl.trim() !== ""
+        );
 
-      // ekstrak kategori unik dari properti
-      const uniqueCats = Array.from(
-        new Set(results.map((p: any) => p.category?.toLowerCase()))
-      ).filter(Boolean);
-      setAllCategories(["all", ...uniqueCats]);
-    } catch (err) {
-      console.error("Failed to fetch properties:", err);
-      setProperties([]);
-      setAllCategories(["all"]);
-    } finally {
-      setLoading(false);
-    }
-  };
+        setProperties(results);
+        setPage(0);
+
+        // kategori unik
+        const uniqueCats = Array.from(
+          new Set(
+            results
+              .map((p) => p.category?.toLowerCase())
+              .filter((c): c is string => Boolean(c))
+          )
+        );
+        setAllCategories(["all", ...uniqueCats]);
+      } catch (err) {
+        console.error("Failed to fetch properties:", err);
+        setProperties([]);
+        setAllCategories(["all"]);
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     fetchProperties({ category, city: city ?? undefined });
-
-  }, [category, city]);
+  }, [category, city, fetchProperties]);
 
   // auto slide tiap 6 detik
   useEffect(() => {
@@ -77,7 +91,7 @@ export default function PropertiesShowcase() {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         async () => {
-          const userCity = "Jakarta";
+          const userCity = "Jakarta"; // placeholder city
           setCity(userCity);
           fetchProperties({ city: userCity, category });
         },
@@ -114,7 +128,7 @@ export default function PropertiesShowcase() {
         </button>
       </div>
 
-      {/* Filter kategori dari hasil properties */}
+      {/* Filter kategori */}
       <div className="flex justify-center gap-3 mb-6 mt-6 flex-wrap">
         {allCategories.map((cat) => (
           <button

@@ -7,7 +7,15 @@ import { Input } from "@/components/ui/input";
 import { Shield, Loader2, Lock } from "lucide-react";
 import useAuthStore from "@/store/authstore";
 
-export default function SecuritySection({ profile }: any) {
+interface UserProfile {
+  email: string;
+}
+
+interface SecuritySectionProps {
+  profile: UserProfile;
+}
+
+export default function SecuritySection({ profile }: SecuritySectionProps) {
   const { token } = useAuthStore();
 
   // Forgot Password
@@ -24,7 +32,7 @@ export default function SecuritySection({ profile }: any) {
   /* ============= Handlers ============= */
 
   // Forgot Password (kirim link ke email)
-  const sendResetLink = async () => {
+  const sendResetLink = async (): Promise<void> => {
     if (!profile?.email) return;
     setBusyForgot(true);
     setMsgForgot("");
@@ -37,15 +45,16 @@ export default function SecuritySection({ profile }: any) {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.message || "Gagal kirim link reset");
       setMsgForgot("Tautan reset password sudah dikirim ke email.");
-    } catch (err: any) {
-      setMsgForgot(err.message || "Gagal mengirim tautan reset");
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      setMsgForgot(error || "Gagal mengirim tautan reset");
     } finally {
       setBusyForgot(false);
     }
   };
 
   // Change Password (pakai oldPassword)
-  const changePassword = async (e: React.FormEvent) => {
+  const changePassword = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
     if (newPassword !== confirmPass) {
       setMsgChange("Konfirmasi password tidak cocok.");
@@ -71,8 +80,9 @@ export default function SecuritySection({ profile }: any) {
       setOldPassword("");
       setNewPassword("");
       setConfirmPass("");
-    } catch (err: any) {
-      setMsgChange(err.message || "Error ubah password");
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      setMsgChange(error || "Error ubah password");
     } finally {
       setBusyChange(false);
     }

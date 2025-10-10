@@ -1,27 +1,47 @@
 "use client";
 
-import { useState } from "react";
+import { useState, ChangeEvent } from "react";
 import { BE_URL } from "@/configs/config";
 
-export default function RoomForm({ propertyId }: { propertyId: string }) {
-  const [form, setForm] = useState({
+interface RoomFormProps {
+  propertyId: string;
+}
+
+interface RoomFormState {
+  name: string;
+  description: string;
+  base_price: string;
+  capacity: number;
+}
+
+export default function RoomForm({ propertyId }: RoomFormProps) {
+  const [form, setForm] = useState<RoomFormState>({
     name: "",
     description: "",
     base_price: "",
     capacity: 1,
   });
+
   const [loading, setLoading] = useState(false);
 
-  const handleChange = (e: any) => {
+  // 🔹 Handler untuk semua input
+  const handleChange = (
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ): void => {
     const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    setForm((prev) => ({
+      ...prev,
+      [name]: name === "capacity" ? Number(value) : value,
+    }));
   };
 
-  const handleSubmit = async () => {
-    if (!form.name || !form.base_price) {
-      alert("Room name and price are required");
+  // 🔹 Submit ke backend
+  const handleSubmit = async (): Promise<void> => {
+    if (!form.name.trim() || !form.base_price.trim()) {
+      alert("Room name and base price are required.");
       return;
     }
+
     setLoading(true);
     try {
       const res = await fetch(`${BE_URL}api/properties/${propertyId}/rooms`, {
@@ -29,11 +49,16 @@ export default function RoomForm({ propertyId }: { propertyId: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-      const data = await res.json();
-      if (data.success) alert("Room added successfully!");
-      else alert(data.message);
+
+      const data: { success?: boolean; message?: string } = await res.json();
+      if (data.success) {
+        alert("Room added successfully!");
+        setForm({ name: "", description: "", base_price: "", capacity: 1 });
+      } else {
+        alert(data.message ?? "Failed to add room.");
+      }
     } catch (err) {
-      console.error("Failed to create room", err);
+      console.error("Failed to create room:", err);
       alert("Failed to create room");
     } finally {
       setLoading(false);
@@ -43,6 +68,7 @@ export default function RoomForm({ propertyId }: { propertyId: string }) {
   return (
     <div className="p-4 border rounded-md mb-6 bg-gray-50">
       <h3 className="font-semibold mb-3 text-[#25171A]">Add New Room</h3>
+
       <div className="grid md:grid-cols-2 gap-4">
         <input
           name="name"
@@ -60,11 +86,12 @@ export default function RoomForm({ propertyId }: { propertyId: string }) {
         />
         <input
           name="capacity"
+          type="number"
           value={form.capacity}
           onChange={handleChange}
           placeholder="Capacity"
-          type="number"
           className="border p-2 rounded-md"
+          min={1}
         />
         <textarea
           name="description"
@@ -72,8 +99,10 @@ export default function RoomForm({ propertyId }: { propertyId: string }) {
           onChange={handleChange}
           placeholder="Room description"
           className="border p-2 rounded-md col-span-2"
+          rows={3}
         />
       </div>
+
       <button
         onClick={handleSubmit}
         disabled={loading}

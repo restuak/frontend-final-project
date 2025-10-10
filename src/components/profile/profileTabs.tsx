@@ -1,7 +1,12 @@
 "use client";
 
-export default function ProfileTabs({ tab, setTab }: any) {
-  const tabs = [
+interface ProfileTabsProps {
+  tab: "personal" | "security" | "email";
+  setTab: (value: "personal" | "security" | "email") => void;
+}
+
+export default function ProfileTabs({ tab, setTab }: ProfileTabsProps) {
+  const tabs: { key: ProfileTabsProps["tab"]; label: string }[] = [
     { key: "personal", label: "Personal" },
     { key: "security", label: "Security" },
     { key: "email", label: "Email & Verif" },

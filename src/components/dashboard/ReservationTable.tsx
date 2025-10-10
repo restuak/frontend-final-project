@@ -1,5 +1,5 @@
 "use client";
-import Pagination from "./Pagination";
+import Pagination from "./pagination";
 
 interface Reservation {
   id: string;

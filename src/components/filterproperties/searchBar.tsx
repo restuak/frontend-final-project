@@ -8,6 +8,10 @@ import axios from "axios";
 import { BE_URL } from "@/configs/config";
 import { SearcPropsParams } from "@/interface/property.types";
 
+interface PropertyItem {
+  city?: string;
+}
+
 export default function SearchBar({ onSearch }: SearcPropsParams) {
   const [location, setLocation] = useState("");
   const [locationSuggestions, setLocationSuggestions] = useState<string[]>([]);
@@ -19,31 +23,32 @@ export default function SearchBar({ onSearch }: SearcPropsParams) {
   >([{ startDate: undefined, endDate: undefined, key: "selection" }]);
 
   const [showGuests, setShowGuests] = useState(false);
-  //default kosong
   const [guests, setGuests] = useState<{ adults?: number; children?: number }>(
     {}
   );
 
-  //aftar kota unik dari BE
+  // 🔹 ambil daftar kota unik dari backend
   useEffect(() => {
-    const fetchCities = async () => {
+    const fetchCities = async (): Promise<void> => {
       try {
-        const { data } = await axios.get(`${BE_URL}api/properties/`);
+        const { data } = await axios.get<{
+          success: boolean;
+          data: PropertyItem[];
+        }>(`${BE_URL}api/properties/`);
         if (data?.success && Array.isArray(data.data)) {
-          const rawCities: string[] = data.data
-            .map((p: any) => p.city)
-            .filter((c: string): c is string => Boolean(c));
-          const uniqueCities = Array.from(new Set(rawCities));
-          setAllCities(uniqueCities);
+          const rawCities = data.data
+            .map((p) => p.city)
+            .filter((c): c is string => Boolean(c));
+          setAllCities([...new Set(rawCities)]);
         }
-      } catch (err) {
-        console.error("Failed to fetch cities:", err);
+      } catch (error) {
+        console.error("Failed to fetch cities:", error);
       }
     };
     fetchCities();
   }, []);
 
-  const handleLocationChange = (val: string) => {
+  const handleLocationChange = (val: string): void => {
     setLocation(val);
     if (val.length > 0) {
       setLocationSuggestions(
@@ -54,7 +59,7 @@ export default function SearchBar({ onSearch }: SearcPropsParams) {
     }
   };
 
-  const handleDateChange = (ranges: RangeKeyDict) => {
+  const handleDateChange = (ranges: RangeKeyDict): void => {
     const { startDate, endDate } = ranges.selection;
     setDateRange([
       {
@@ -65,23 +70,18 @@ export default function SearchBar({ onSearch }: SearcPropsParams) {
     ]);
   };
 
-  const handleSearch = () => {
-    if (
-      !location &&
-      !dateRange[0].startDate &&
-      !dateRange[0].endDate &&
-      !guests.adults &&
-      !guests.children
-    ) {
+  const handleSearch = (): void => {
+    const start = dateRange[0]?.startDate;
+    const end = dateRange[0]?.endDate;
+
+    if (!location && !start && !end && !guests.adults && !guests.children) {
       onSearch({});
       return;
     }
+
     onSearch({
       location: location || undefined,
-      duration:
-        dateRange[0].startDate || dateRange[0].endDate
-          ? { startDate: dateRange[0].startDate, endDate: dateRange[0].endDate }
-          : undefined,
+      duration: start || end ? { startDate: start, endDate: end } : undefined,
       guests:
         guests.adults || guests.children
           ? { adults: guests.adults ?? 0, children: guests.children ?? 0 }
@@ -121,7 +121,7 @@ export default function SearchBar({ onSearch }: SearcPropsParams) {
       {/* Date Range */}
       <div className="flex-1 relative">
         <button
-          onClick={() => setShowDate(!showDate)}
+          onClick={() => setShowDate((prev) => !prev)}
           className="w-full border rounded-lg px-4 py-2 text-left"
         >
           {dateRange[0].startDate && dateRange[0].endDate
@@ -134,7 +134,7 @@ export default function SearchBar({ onSearch }: SearcPropsParams) {
               ranges={dateRange}
               onChange={handleDateChange}
               moveRangeOnFirstSelection={false}
-              editableDateInputs={true}
+              editableDateInputs
             />
             <button
               onClick={() => setShowDate(false)}
@@ -149,7 +149,7 @@ export default function SearchBar({ onSearch }: SearcPropsParams) {
       {/* Guests */}
       <div className="w-48 relative">
         <button
-          onClick={() => setShowGuests(!showGuests)}
+          onClick={() => setShowGuests((prev) => !prev)}
           className="w-full border rounded-lg px-4 py-2 text-left"
         >
           {guests.adults || guests.children

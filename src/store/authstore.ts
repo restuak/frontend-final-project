@@ -1,4 +1,5 @@
 "use client";
+
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import axios, { AxiosError } from "axios";
@@ -9,7 +10,7 @@ import {
 } from "@/interface/auth.types";
 import { BE_URL } from "@/configs/config";
 
-/* ====================== State Shape ====================== */
+
 interface AuthState {
   user: IJwtPayload | null;
   token: string | null;
@@ -23,8 +24,8 @@ interface AuthState {
   signOut: () => void;
 }
 
-/* ====================== Helper ====================== */
-const setAxiosAuthHeader = (token?: string | null) => {
+/*  Helper */
+const setAxiosAuthHeader = (token?: string | null): void => {
   if (token) {
     axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
   } else {
@@ -32,7 +33,6 @@ const setAxiosAuthHeader = (token?: string | null) => {
   }
 };
 
-/* ====================== Store ====================== */
 const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -41,7 +41,7 @@ const useAuthStore = create<AuthState>()(
       loading: false,
       error: null,
 
-      /* ---------------- LOGIN ---------------- */
+      /* LOGIN*/
       signIn: async ({ role, email, password }) => {
         set({ loading: true, error: null });
         try {
@@ -60,11 +60,10 @@ const useAuthStore = create<AuthState>()(
             throw new Error("Invalid login response");
           }
 
-          // ✅ Save to state (persist otomatis simpan ke localStorage)
           set({ user: payload, token });
           setAxiosAuthHeader(token);
         } catch (err) {
-          const error = err as AxiosError<any>;
+          const error = err as AxiosError<{ message?: string }>;
           set({
             error:
               error.response?.data?.message || error.message || "Login gagal",
@@ -76,13 +75,13 @@ const useAuthStore = create<AuthState>()(
         }
       },
 
-      /* ---------------- REGISTER ---------------- */
+      /*REGISTER  */
       signUp: async (payload) => {
         set({ loading: true, error: null });
         try {
           await axios.post(`${BE_URL}api/auth/register`, payload);
         } catch (err) {
-          const error = err as AxiosError<any>;
+          const error = err as AxiosError<{ message?: string }>;
           set({
             error:
               error.response?.data?.message ||
@@ -95,15 +94,14 @@ const useAuthStore = create<AuthState>()(
         }
       },
 
-      /* ---------------- VERIFY EMAIL ---------------- */
-      verifyEmail: async (verifyToken: string) => {
+      /*VERIFY EMAIL */
+      verifyEmail: async (verifyToken) => {
         set({ loading: true, error: null });
         try {
           await axios.get(`${BE_URL}api/user/verify-email/confirm`, {
             params: { token: verifyToken },
           });
 
-          // ✅ Refresh profile jika token sudah ada
           const token = get().token;
           if (token) {
             setAxiosAuthHeader(token);
@@ -111,7 +109,7 @@ const useAuthStore = create<AuthState>()(
             set({ user: me.data?.data || null });
           }
         } catch (err) {
-          const error = err as AxiosError<any>;
+          const error = err as AxiosError<{ message?: string }>;
           set({
             error:
               error.response?.data?.message ||
@@ -124,7 +122,7 @@ const useAuthStore = create<AuthState>()(
         }
       },
 
-      /* ---------------- RESTORE SESSION ---------------- */
+      /* RESTORE SESSION */
       restoreSession: async () => {
         const token = get().token;
         if (!token) return;
@@ -132,18 +130,17 @@ const useAuthStore = create<AuthState>()(
           setAxiosAuthHeader(token);
           const res = await axios.get(`${BE_URL}api/user/profile`);
           set({ user: res.data?.data || null });
-        } catch (err) {
-          // ❌ kalau gagal, hapus token & user
+        } catch {
           set({ user: null, token: null });
           setAxiosAuthHeader(null);
         }
       },
 
-      /* ---------------- SIGN OUT ---------------- */
+      /* SIGN OUT */
       signOut: () => {
         set({ user: null, token: null, error: null });
         setAxiosAuthHeader(null);
-        localStorage.removeItem("tokenrestify"); // 🔑 clear storage manual
+        localStorage.removeItem("tokenrestify");
       },
     }),
     {
@@ -156,7 +153,6 @@ const useAuthStore = create<AuthState>()(
       onRehydrateStorage: () => (state) => {
         const token = state?.token;
         setAxiosAuthHeader(token);
-    
       },
     }
   )

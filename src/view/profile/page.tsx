@@ -5,38 +5,39 @@ import useAuthStore from "@/store/authstore";
 import { BE_URL } from "@/configs/config";
 import { Loader2 } from "lucide-react";
 
-import ProfileSummary from "./components/profileSummary";
-import ProfileTabs from "./components/profileTabs";
-import PersonalForm from "./components/personalForm";
-import SecuritySection from "./components/securitySection";
-import EmailSection from "./components/emailSection";
+import { UserProfile } from "@/interface/user.types";
+import ProfileSummary from "@/components/profile/profileSummary";
+import ProfileTabs from "@/components/profile/profileTabs";
+import PersonalForm from "@/components/profile/personalForm";
+import SecuritySection from "@/components/profile/securitySection";
+import EmailSection from "@/components/profile/emailSection";
 
 export default function ProfilePage() {
   const { token } = useAuthStore();
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<"personal" | "security" | "email">("personal");
 
   useEffect(() => {
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-
-    (async () => {
+    const loadProfile = async () => {
+      if (!token) {
+        setLoading(false);
+        return;
+      }
       try {
         const res = await fetch(`${BE_URL}api/user/profile`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error("Failed to fetch profile");
-        const data = await res.json();
-        setProfile(data.data);
-      } catch (e) {
-        console.error(e);
+        const json = await res.json();
+        setProfile(json.data as UserProfile);
+      } catch (err) {
+        console.error("Failed to load profile:", err);
       } finally {
         setLoading(false);
       }
-    })();
+    };
+    loadProfile();
   }, [token]);
 
   if (loading) {
@@ -49,7 +50,7 @@ export default function ProfilePage() {
 
   if (!profile) {
     return (
-      <div className=" min-h-[100vh] flex items-center justify-center text-sm text-gray-600">
+      <div className="min-h-[100vh] flex items-center justify-center text-sm text-gray-600">
         Gagal memuat profil.
       </div>
     );
@@ -59,7 +60,6 @@ export default function ProfilePage() {
     <div className="bg-[#FFFAFA] pb-16 pt-24">
       <div className="mx-auto w-full max-w-6xl px-4 space-y-8">
         <ProfileSummary profile={profile} setProfile={setProfile} />
-
         <ProfileTabs tab={tab} setTab={setTab} />
 
         {tab === "personal" && (

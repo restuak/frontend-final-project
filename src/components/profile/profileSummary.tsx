@@ -11,15 +11,32 @@ import {
   ShieldAlert,
   Loader2,
 } from "lucide-react";
-import {
-  fmtDate,
-  toPhoneString,
-  allowedImageExtensions,
-  MAX_IMAGE_SIZE,
-} from "./helpers";
 import useAuthStore from "@/store/authstore";
+import type { UserProfile } from "@/interface/user.types";
 
-export default function ProfileSummary({ profile, setProfile }: any) {
+interface ProfileSummaryProps {
+  profile: UserProfile & { isVerified?: boolean };
+  setProfile: React.Dispatch<
+    React.SetStateAction<(UserProfile & { isVerified?: boolean }) | null>
+  >;
+}
+
+const allowedImageExtensions = ["jpg", "jpeg", "png", "gif"];
+const MAX_IMAGE_SIZE = 1_000_000; // 1MB
+
+const fmtDate = (date?: string) => {
+  if (!date) return "-";
+  return new Date(date).toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+export default function ProfileSummary({
+  profile,
+  setProfile,
+}: ProfileSummaryProps) {
   const { token } = useAuthStore();
   const [photoPreview, setPhotoPreview] = useState(
     profile.avatar || "/img/profile-placeholder.svg"
@@ -29,6 +46,9 @@ export default function ProfileSummary({ profile, setProfile }: any) {
   const [photoMsg, setPhotoMsg] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  /* =======================
+        HANDLE IMAGE CHANGE
+     ======================= */
   const onPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setPhotoMsg("");
     const file = e.target.files?.[0];
@@ -49,10 +69,14 @@ export default function ProfileSummary({ profile, setProfile }: any) {
     setPhotoPreview(url);
   };
 
+  /* =======================
+        SUBMIT IMAGE UPLOAD
+     ======================= */
   const onPhotoSubmit = async () => {
     if (!photoFile || !token) return;
     setPhotoBusy(true);
     setPhotoMsg("");
+
     try {
       const fd = new FormData();
       fd.append("avatar", photoFile);
@@ -62,32 +86,34 @@ export default function ProfileSummary({ profile, setProfile }: any) {
         headers: { Authorization: `Bearer ${token}` },
         body: fd,
       });
-      const data = await res.json();
+
+      const data: { message?: string; success?: boolean } = await res.json();
       if (!res.ok) throw new Error(data?.message || "Gagal update foto");
 
-      setProfile({
-        ...profile,
-        avatar: photoPreview,
-        updated_at: new Date().toISOString(),
-      });
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              avatar: photoPreview,
+              updated_at: new Date().toISOString(),
+            }
+          : prev
+      );
+
       setPhotoMsg("Foto berhasil diperbarui.");
       if (fileInputRef.current) fileInputRef.current.value = "";
       setPhotoFile(null);
-    } catch (e: any) {
-      setPhotoMsg(e?.message || "Gagal update foto");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Gagal update foto";
+      setPhotoMsg(message);
     } finally {
       setPhotoBusy(false);
     }
   };
 
-  const summary = [
-    {
-      label: "Member Sejak",
-      value: fmtDate(profile?.created_at),
-      icon: CalendarDays,
-    },
-  ];
-
+  /* =======================
+              UI
+     ======================= */
   return (
     <section className="rounded-3xl border border-[#F2E3E7] bg-white p-6 shadow-sm md:p-8">
       {/* AVATAR & INFO */}
@@ -95,6 +121,7 @@ export default function ProfileSummary({ profile, setProfile }: any) {
         <div className="flex flex-col gap-6 sm:flex-row">
           <div className="relative">
             <div className="h-28 w-28 overflow-hidden rounded-3xl border border-[#F2E3E7] bg-[#FCE9F2] shadow-inner">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={photoPreview}
                 alt="Foto profil"
@@ -165,26 +192,21 @@ export default function ProfileSummary({ profile, setProfile }: any) {
         </div>
       </div>
 
-      {/* SUMMARY INFO */}
+      {/* SUMMARY */}
       <div className="mt-8 grid gap-4 sm:grid-cols-2 md:grid-cols-3">
-        {summary.map((s) => (
-          <div
-            key={s.label}
-            className="rounded-2xl border border-[#F2E3E7] bg-[#FFFAFA] p-4 shadow-sm"
-          >
-            <div className="flex items-center gap-3">
-              <s.icon className="h-5 w-5 text-[#C53678]" />
-              <div>
-                <p className="text-xs uppercase tracking-wide text-gray-500">
-                  {s.label}
-                </p>
-                <p className="text-sm font-semibold text-[#25171A]">
-                  {s.value}
-                </p>
-              </div>
+        <div className="rounded-2xl border border-[#F2E3E7] bg-[#FFFAFA] p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <CalendarDays className="h-5 w-5 text-[#C53678]" />
+            <div>
+              <p className="text-xs uppercase tracking-wide text-gray-500">
+                Member Sejak
+              </p>
+              <p className="text-sm font-semibold text-[#25171A]">
+                {fmtDate(profile.created_at)}
+              </p>
             </div>
           </div>
-        ))}
+        </div>
       </div>
     </section>
   );

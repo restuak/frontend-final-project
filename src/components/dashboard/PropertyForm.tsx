@@ -1,47 +1,75 @@
 "use client";
 
-import { useState } from "react";
+import { useState, ChangeEvent } from "react";
 import { BE_URL } from "@/configs/config";
 import Image from "next/image";
 
-export default function PropertyForm({ property }: any) {
+// Type definition untuk property props
+interface PropertyData {
+  slug: string;
+  name: string;
+  description: string;
+  city_id?: string;
+  category_id?: string;
+  images?: string[];
+}
+
+interface PropertyFormProps {
+  property: PropertyData ;
+}
+
+export default function PropertyForm({ property }: PropertyFormProps) {
   const [form, setForm] = useState({
     name: property.name,
     description: property.description,
-    city_id: property.city_id || "",
-    category_id: property.category_id || "",
-    header_photo: property.images?.[0] || "",
+    city_id: property.city_id ?? "",
+    category_id: property.category_id ?? "",
+    header_photo: property.images?.[0] ?? "",
   });
-  const [preview, setPreview] = useState(form.header_photo);
+
+  const [preview, setPreview] = useState<string>(form.header_photo);
   const [saving, setSaving] = useState(false);
 
-  const handleChange = (e: any) => {
+  // 🔹 Change input text/textarea
+  const handleChange = (
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ): void => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleImageUpload = async (e: any) => {
+  // 🔹 Upload image to Cloudinary
+  const handleImageUpload = async (
+    e: ChangeEvent<HTMLInputElement>
+  ): Promise<void> => {
     const file = e.target.files?.[0];
     if (!file) return;
+
     const formData = new FormData();
     formData.append("file", file);
     formData.append("upload_preset", "unsigned_preset");
 
     try {
       const res = await fetch(
-        `https://api.cloudinary.com/v1_1/dhunj7sj0/image/upload`,
+        "https://api.cloudinary.com/v1_1/dhunj7sj0/image/upload",
         { method: "POST", body: formData }
       );
-      const data = await res.json();
-      setForm((prev) => ({ ...prev, header_photo: data.secure_url }));
-      setPreview(data.secure_url);
+      const data: { secure_url?: string } = await res.json();
+
+      if (data.secure_url) {
+        setForm((prev) => ({ ...prev, header_photo: data.secure_url! }));
+        setPreview(data.secure_url!);
+      } else {
+        throw new Error("No secure_url returned");
+      }
     } catch (err) {
-      console.error("Upload failed, using local fallback", err);
+      console.error("Upload failed, using local fallback:", err);
       setPreview(URL.createObjectURL(file));
     }
   };
 
-  const handleSave = async () => {
+  // 🔹 Save property changes
+  const handleSave = async (): Promise<void> => {
     setSaving(true);
     try {
       const res = await fetch(`${BE_URL}api/properties/${property.slug}`, {
@@ -49,10 +77,10 @@ export default function PropertyForm({ property }: any) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-      const data = await res.json();
-      alert(data.success ? "Property updated!" : data.message);
+      const data: { success?: boolean; message?: string } = await res.json();
+      alert(data.success ? "Property updated!" : data.message ?? "Failed");
     } catch (err) {
-      console.error("Failed to update property", err);
+      console.error("Failed to update property:", err);
       alert("Failed to update property");
     } finally {
       setSaving(false);
@@ -61,6 +89,7 @@ export default function PropertyForm({ property }: any) {
 
   return (
     <div className="space-y-4">
+      {/* Property Name */}
       <div>
         <label className="block text-sm font-medium">Property Name</label>
         <input
@@ -72,6 +101,7 @@ export default function PropertyForm({ property }: any) {
         />
       </div>
 
+      {/* Description */}
       <div>
         <label className="block text-sm font-medium">Description</label>
         <textarea
@@ -83,6 +113,7 @@ export default function PropertyForm({ property }: any) {
         />
       </div>
 
+      {/* Header Photo */}
       <div>
         <label className="block text-sm font-medium">Header Photo</label>
         <input
@@ -94,7 +125,7 @@ export default function PropertyForm({ property }: any) {
         {preview && (
           <Image
             src={preview}
-            alt="preview"
+            alt="Property preview"
             width={300}
             height={200}
             className="rounded-md mt-3 object-cover"
@@ -102,6 +133,7 @@ export default function PropertyForm({ property }: any) {
         )}
       </div>
 
+      {/* Save Button */}
       <button
         onClick={handleSave}
         disabled={saving}

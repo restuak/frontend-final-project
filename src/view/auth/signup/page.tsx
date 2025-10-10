@@ -10,48 +10,54 @@ import { BE_URL } from "@/configs/config";
 
 export default function SignUpPageView() {
   const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [error, setError] = useState<string>("");
+  const [success, setSuccess] = useState<string>("");
   const [loading, setLoading] = useState(false);
 
-  const handleSignUp = async (e: React.FormEvent) => {
+  /* ---------------- HANDLE SIGNUP ---------------- */
+  const handleSignUp = async (
+    e: React.FormEvent<HTMLFormElement>
+  ): Promise<void> => {
     e.preventDefault();
     setError("");
     setSuccess("");
 
-    if (!email || !email.includes("@")) {
+    if (!email.trim() || !email.includes("@")) {
       setError("Email tidak valid.");
       return;
     }
 
     try {
       setLoading(true);
-
-      // endpoint hanya kirim email 
       await axios.post(`${BE_URL}api/auth/register`, { email });
-
       setSuccess(
         "Berhasil! Silakan cek email untuk menyelesaikan pendaftaran."
       );
       setEmail("");
     } catch (err) {
-      const e = err as AxiosError<any>;
+      const e = err as AxiosError<{ message?: string }>;
       if (e.response) {
-        setError(e.response.data?.message || "Signup gagal");
+        setError(e.response.data?.message || "Signup gagal.");
       } else if (e.request) {
         setError("Server tidak merespons. Pastikan backend aktif.");
       } else {
-        setError(e.message);
+        setError(e.message || "Terjadi kesalahan.");
       }
     } finally {
       setLoading(false);
     }
   };
 
-  const handleGoogleLogin = () => {
-    window.location.href = `${BE_URL}/auth/google`;
-  };
+  // /* ---------------- GOOGLE LOGIN ---------------- */
+  // const handleGoogleLogin = (): void => {
+  //   // Pastikan endpoint BE_URL tidak double slash
+  //   const redirect = BE_URL.endsWith("/")
+  //     ? `${BE_URL}auth/google`
+  //     : `${BE_URL}/auth/google`;
+  //   window.location.href = redirect;
+  // };
 
+  /* ---------------- RENDER ---------------- */
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#FFFAFA] px-4">
       <div className="w-full max-w-md bg-white p-8 rounded-2xl shadow-xl">
@@ -59,12 +65,14 @@ export default function SignUpPageView() {
           Sign Up
         </h1>
 
+        {/* Error Message */}
         {error && (
           <div className="bg-rose-50 text-rose-700 text-sm p-2 rounded mb-4 border border-rose-100">
             {error}
           </div>
         )}
 
+        {/* Success Message */}
         {success && (
           <div className="bg-emerald-50 text-emerald-700 text-sm p-2 rounded mb-4 border border-emerald-100 flex items-center gap-2">
             <CheckCircle className="h-4 w-4" />
@@ -72,8 +80,8 @@ export default function SignUpPageView() {
           </div>
         )}
 
+        {/* Signup Form */}
         <form className="space-y-4" onSubmit={handleSignUp}>
-          {/* EMAIL */}
           <div className="relative">
             <Mail className="absolute left-3 top-3.5 h-5 w-5 text-gray-400" />
             <Input
@@ -98,14 +106,15 @@ export default function SignUpPageView() {
 
         {/* Divider */}
         <div className="flex items-center my-6">
-          <div className="flex-grow h-px bg-gray-200"></div>
+          <div className="flex-grow h-px bg-gray-200" />
           <span className="px-3 text-sm text-gray-500">OR</span>
-          <div className="flex-grow h-px bg-gray-200"></div>
+          <div className="flex-grow h-px bg-gray-200" />
         </div>
 
-        {/* GOOGLE LOGIN */}
+        {/* Google Login */}
         <Button
-          onClick={handleGoogleLogin}
+          type="button"
+          // onClick={handleGoogleLogin}
           className="w-full flex items-center justify-center gap-2 border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 rounded-xl"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}

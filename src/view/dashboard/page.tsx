@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { BE_URL } from "@/configs/config";
 import {
@@ -12,15 +12,20 @@ import {
   CartesianGrid,
   Tooltip,
 } from "recharts";
-import Pagination from "@/components/dashboard/Pagination";
-import DashboardMenu from "@/components/dashboard/DashboardMenu";
+import Pagination from "@/components/dashboard/pagination";
+import DashboardMenu from "@/components/dashboard/dashboardMenu";
+
+interface RevenueTrend {
+  month: string;
+  total: number;
+}
 
 interface DashboardStats {
   revenue: number;
   totalReservations: number;
   totalProperties: number;
   averageRating: number;
-  revenueTrend: { month: string; total: number }[];
+  revenueTrend: RevenueTrend[];
 }
 
 interface Reservation {
@@ -51,43 +56,47 @@ export default function DashboardView() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchDashboard = async () => {
-      setLoading(true);
-      try {
-        const res = await fetch(
-          `${BE_URL}api/properties?dashboard=true&page=${page}`
-        );
-        const data = await res.json();
+  const fetchDashboard = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(
+        `${BE_URL}api/properties?dashboard=true&page=${page}`
+      );
+      const data = await res.json();
 
-        setStats({
-          revenue: data?.stats?.revenue ?? 0,
-          totalReservations: data?.stats?.totalReservations ?? 0,
-          totalProperties: data?.stats?.totalProperties ?? 0,
-          averageRating: data?.stats?.averageRating ?? 0,
-          revenueTrend:
-            data?.stats?.revenueTrend?.length > 0
-              ? data.stats.revenueTrend
-              : stats.revenueTrend,
-        });
-        setReservations(
-          Array.isArray(data.reservations) ? data.reservations : []
-        );
-      } catch (err) {
-        console.error("Failed to fetch dashboard data:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchDashboard();
+      setStats((prev) => ({
+        revenue: data?.stats?.revenue ?? 0,
+        totalReservations: data?.stats?.totalReservations ?? 0,
+        totalProperties: data?.stats?.totalProperties ?? 0,
+        averageRating: data?.stats?.averageRating ?? 0,
+        revenueTrend:
+          Array.isArray(data?.stats?.revenueTrend) &&
+          data.stats.revenueTrend.length > 0
+            ? data.stats.revenueTrend
+            : prev.revenueTrend,
+      }));
+
+      setReservations(
+        Array.isArray(data?.reservations) ? data.reservations : []
+      );
+    } catch (err) {
+      console.error("Failed to fetch dashboard data:", err);
+    } finally {
+      setLoading(false);
+    }
   }, [page]);
 
-  if (loading)
+  useEffect(() => {
+    void fetchDashboard();
+  }, [fetchDashboard]);
+
+  if (loading) {
     return (
       <p className="text-center pt-32 text-gray-500 text-lg">
         Loading dashboard data...
       </p>
     );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 pt-24 pb-12 space-y-10">
@@ -159,7 +168,7 @@ export default function DashboardView() {
           <h2 className="font-semibold mb-4 text-lg text-[#25171A]">
             Reservation History
           </h2>
-          {reservations.length ? (
+          {reservations.length > 0 ? (
             <>
               <div className="overflow-x-auto rounded-lg border">
                 <table className="min-w-full text-sm">

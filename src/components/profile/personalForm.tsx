@@ -5,26 +5,38 @@ import { BE_URL } from "@/configs/config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import useAuthStore from "@/store/authstore";
+import { UserProfile } from "@/interface/user.types";
 
-export default function PersonalForm({ profile, setProfile }: any) {
+interface PersonalFormProps {
+  profile: UserProfile;
+  setProfile: React.Dispatch<React.SetStateAction<UserProfile | null>>;
+}
+
+export default function PersonalForm({
+  profile,
+  setProfile,
+}: PersonalFormProps) {
   const { token } = useAuthStore();
   const [firstName, setFirstName] = useState(profile.first_name);
   const [lastName, setLastName] = useState(profile.last_name);
-  const [phone, setPhone] = useState(profile.phone_number || "");
+  const [phone, setPhone] = useState(profile.phone_number ?? "");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const onSubmit = async (e: React.FormEvent) => {
+  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!token) return;
+
     setMsg("");
     setBusy(true);
+
     try {
       const body = {
         first_name: firstName,
         last_name: lastName,
-        phone_number: phone ? Number(phone) : null,
+        phone_number: phone ? String(phone) : null, // ✅ tipe aman (string/null)
       };
+
       const res = await fetch(`${BE_URL}api/user/profile`, {
         method: "PATCH",
         headers: {
@@ -33,17 +45,24 @@ export default function PersonalForm({ profile, setProfile }: any) {
         },
         body: JSON.stringify(body),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.message || "Gagal update");
 
-      setProfile({
-        ...profile,
-        ...body,
-        updated_at: new Date().toISOString(),
-      });
+      const data: { success?: boolean; message?: string } = await res.json();
+      if (!res.ok) throw new Error(data?.message || "Gagal update profil");
+
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...body,
+              updated_at: new Date().toISOString(),
+            }
+          : prev
+      );
       setMsg("Data personal berhasil diperbarui.");
-    } catch (e: any) {
-      setMsg(e?.message || "Gagal menyimpan data");
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Gagal menyimpan data";
+      setMsg(message);
     } finally {
       setBusy(false);
     }
@@ -63,6 +82,7 @@ export default function PersonalForm({ profile, setProfile }: any) {
               className="mt-2 h-11 rounded-xl border-[#F2E3E7] bg-[#FFFAFA]"
             />
           </div>
+
           <div>
             <label className="text-sm font-medium text-[#25171A]">
               Nama Belakang
@@ -96,7 +116,8 @@ export default function PersonalForm({ profile, setProfile }: any) {
             {busy ? "Menyimpan..." : "Simpan Perubahan"}
           </Button>
         </div>
-        {msg && <p className="text-sm">{msg}</p>}
+
+        {msg && <p className="text-sm text-[#4A3B3F]">{msg}</p>}
       </form>
     </section>
   );
