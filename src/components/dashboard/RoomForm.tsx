@@ -24,7 +24,8 @@ export default function RoomForm({ propertyId }: RoomFormProps) {
 
   const [loading, setLoading] = useState(false);
 
-  // 🔹 Handler untuk semua input
+  
+  // Handler untuk semua input
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ): void => {
