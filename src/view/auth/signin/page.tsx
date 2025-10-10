@@ -33,7 +33,7 @@ export default function SignInPageView() {
 
   useEffect(() => {
     if (token && user) {
-      if (user.role === UserRole.TENANT) router.push("/dashboard/properties");
+      if (user.role === UserRole.TENANT) router.push("/dashboard/myproperties");
       else router.push("/");
     }
   }, [token, user, router]);
