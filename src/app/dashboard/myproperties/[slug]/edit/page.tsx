@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { MapPin, Loader2, UploadCloud, Trash2 } from "lucide-react";
+import { Loader2, UploadCloud, Trash2 } from "lucide-react";
 import MapPicker from "@/components/dashboard/mapPicker";
 import useAuthStore from "@/store/authstore";
 
@@ -33,6 +33,11 @@ interface PropertyData {
   pictures?: { url: string }[];
 }
 
+interface Position {
+  lat: number;
+  lng: number;
+}
+
 export default function EditPropertyPage() {
   const params = useParams();
   const slug = params?.slug as string;
@@ -48,7 +53,6 @@ export default function EditPropertyPage() {
   const [previews, setPreviews] = useState<string[]>([]);
   const CLOUD_NAME = CLOUDINARY_CLOUD_NAME || "dhunj7sj0";
 
-  /* -------------------- FETCH PROPERTY -------------------- */
   useEffect(() => {
     const fetchDetail = async () => {
       try {
@@ -74,20 +78,22 @@ export default function EditPropertyPage() {
     fetchDetail();
   }, [slug]);
 
-  /* -------------------- FETCH CATEGORIES & CITIES -------------------- */
   useEffect(() => {
     const fetchOptions = async () => {
-      const res = await fetch(`${BE_URL}api/properties?options=true`);
-      const data = await res.json();
-      if (data.success) {
-        setCategories(data.categories);
-        setCities(data.cities);
+      try {
+        const res = await fetch(`${BE_URL}api/properties?options=true`);
+        const data = await res.json();
+        if (data.success) {
+          setCategories(data.categories);
+          setCities(data.cities);
+        }
+      } catch (err) {
+        console.error("Failed to fetch options:", err);
       }
     };
     fetchOptions();
   }, []);
 
-  /* -------------------- UPLOAD NEW IMAGES -------------------- */
   const uploadImages = useCallback(async (): Promise<string[]> => {
     if (!files.length) return [];
     const urls: string[] = [];
@@ -105,7 +111,6 @@ export default function EditPropertyPage() {
     return urls;
   }, [files, CLOUD_NAME]);
 
-  /* -------------------- FILE HANDLERS -------------------- */
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const list = e.target.files;
     if (!list) return;
@@ -119,16 +124,11 @@ export default function EditPropertyPage() {
     setPreviews((prev) => prev.filter((img) => img !== url));
   };
 
-  /* -------------------- SAVE CHANGES -------------------- */
   const handleSave = async () => {
     if (!property) return;
     try {
       setSaving(true);
-
-      // Upload new Cloudinary images
       const newUrls = await uploadImages();
-
-      // Filter only valid Cloudinary URLs (skip blob:)
       const validUrls = previews.filter((p) => p.startsWith("http"));
       const allUrls = [...validUrls, ...newUrls];
 
@@ -168,7 +168,6 @@ export default function EditPropertyPage() {
     }
   };
 
-  /* -------------------- RENDER -------------------- */
   if (loading)
     return <p className="text-center mt-10 text-gray-600">Loading...</p>;
   if (!property)
@@ -184,7 +183,6 @@ export default function EditPropertyPage() {
 
       <Card className="rounded-2xl shadow-sm">
         <CardContent className="p-6 space-y-6">
-          {/* Name & Description */}
           <div>
             <Label>Name</Label>
             <Input
@@ -206,7 +204,6 @@ export default function EditPropertyPage() {
             />
           </div>
 
-          {/* Category & City */}
           <div className="grid md:grid-cols-2 gap-4">
             <div>
               <Label>Category</Label>
@@ -244,28 +241,22 @@ export default function EditPropertyPage() {
             </div>
           </div>
 
-          {/* Map Picker */}
           <div>
             <Label>Property Location</Label>
             <div className="mt-3 rounded-xl overflow-hidden border">
               <MapPicker
-                {...({
-                  defaultPosition: {
-                    lat: Number(property.latitude) || -7.8,
-                    lng: Number(property.longitude) || 110.36,
-                  },
-                  onChange: (
-                    pos: { lat: number; lng: number },
-                    addr?: string
-                  ) => {
-                    setProperty({
-                      ...property,
-                      latitude: pos.lat,
-                      longitude: pos.lng,
-                    });
-                    if (addr) setAddress(addr);
-                  },
-                } as any)}
+                position={{
+                  lat: Number(property.latitude) || -7.8,
+                  lng: Number(property.longitude) || 110.36,
+                }}
+                onChange={(pos, addr) => {
+                  setProperty({
+                    ...property,
+                    latitude: pos.lat,
+                    longitude: pos.lng,
+                  });
+                  if (addr) setAddress(addr);
+                }}
               />
             </div>
             <div className="flex gap-4 mt-3">
@@ -288,12 +279,10 @@ export default function EditPropertyPage() {
             </div>
           </div>
 
-          {/* Photo Manager */}
           <div>
             <Label>Property Photos</Label>
             <p className="text-xs text-gray-500 mb-3">
-              Upload clear, bright photos of each room and exterior. You can
-              remove or add new ones anytime.
+              Upload clear photos of rooms and exterior.
             </p>
 
             <div className="grid grid-cols-3 gap-3 mb-4">
@@ -331,7 +320,6 @@ export default function EditPropertyPage() {
             </div>
           </div>
 
-          {/* Save Button */}
           <div className="flex justify-end pt-4">
             <Button
               disabled={saving}

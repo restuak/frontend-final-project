@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { BE_URL, CLOUDINARY_CLOUD_NAME } from "@/configs/config";
 import {
@@ -63,8 +64,7 @@ export default function ProfileSummary({
     }
 
     setPhotoFile(file);
-    const url = URL.createObjectURL(file);
-    setPhotoPreview(url);
+    setPhotoPreview(URL.createObjectURL(file));
   };
 
   const onPhotoSubmit = async () => {
@@ -76,15 +76,14 @@ export default function ProfileSummary({
       const form = new FormData();
       form.append("file", photoFile);
       form.append("upload_preset", "unsigned_default");
+
       const cloudRes = await fetch(
         `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
         { method: "POST", body: form }
       );
       const cloudData = await cloudRes.json();
-
-      if (!cloudRes.ok || !cloudData.secure_url) {
+      if (!cloudRes.ok || !cloudData.secure_url)
         throw new Error("Failed to upload to Cloudinary");
-      }
 
       const newUrl = cloudData.secure_url;
 
@@ -110,7 +109,7 @@ export default function ProfileSummary({
       setPhotoMsg("Profile photo updated successfully!");
       if (fileInputRef.current) fileInputRef.current.value = "";
       setPhotoFile(null);
-    } catch (err: unknown) {
+    } catch (err) {
       const message =
         err instanceof Error ? err.message : "Failed to update photo";
       setPhotoMsg(message);
@@ -125,18 +124,22 @@ export default function ProfileSummary({
         <div className="flex items-center gap-6">
           <div className="relative">
             <div className="h-28 w-28 overflow-hidden rounded-3xl border border-[#F2E3E7] bg-[#FCE9F2] shadow-inner">
-              <img
+              <Image
                 src={photoPreview}
                 alt="Profile photo"
-                className="h-full w-full object-cover"
+                width={112}
+                height={112}
+                className="object-cover w-full h-full"
               />
             </div>
+
             <label
               htmlFor="profilePhoto"
               className="absolute -bottom-3 -right-3 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#C53678] text-white shadow-lg transition hover:bg-[#a72d65]"
             >
               <Camera className="h-4 w-4" />
             </label>
+
             <input
               ref={fileInputRef}
               id="profilePhoto"

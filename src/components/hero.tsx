@@ -1,13 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
-import SearchBar from "@/components/filterproperties/searchBar";
 
 export default function Hero() {
-  const router = useRouter();
-
   const images = [
     "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=1600&h=900&fit=crop",
     "https://images.unsplash.com/photo-1505691723518-36a5ac3be353?w=1600&h=900&fit=crop",
@@ -22,29 +18,6 @@ export default function Hero() {
     }, 5000);
     return () => clearInterval(interval);
   }, [images.length]);
-
-  const handleSearch = ({
-    location,
-    duration,
-    guests,
-  }: {
-    location?: string;
-    duration?: { startDate?: Date; endDate?: Date };
-    guests?: { adults?: number; children?: number };
-  }) => {
-    const params = new URLSearchParams();
-    if (location) params.set("city", location);
-    if (duration?.startDate)
-      params.set("startDate", duration.startDate.toISOString());
-    if (duration?.endDate)
-      params.set("endDate", duration.endDate.toISOString());
-    if (guests)
-      params.set(
-        "guests",
-        String((guests.adults ?? 0) + (guests.children ?? 0))
-      );
-    router.push(`/properties?${params.toString()}`);
-  };
 
   return (
     <section className="relative w-full">
@@ -71,10 +44,6 @@ export default function Hero() {
               Find your dream stay easily, quickly, and affordably.
             </p>
           </div>
-
-          {/* <div className="w-full max-w-4xl">
-            <SearchBar onSearch={handleSearch} />
-          </div> */}
         </div>
       </div>
 
@@ -95,9 +64,6 @@ export default function Hero() {
           <h1 className="text-white text-2xl font-bold leading-snug mb-4 drop-shadow-lg">
             Book the best villas & hotels at special prices
           </h1>
-          {/* <div className="w-full max-w-md">
-            <SearchBar onSearch={handleSearch} />
-          </div> */}
         </div>
       </div>
     </section>

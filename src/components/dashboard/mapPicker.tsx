@@ -25,45 +25,46 @@ const markerIcon = L.icon({
 });
 
 /* ---------- TYPES ---------- */
-interface MapPickerProps {
-  onChange: (pos: { lat: number; lng: number }) => void;
-  initialPosition?: { lat: number; lng: number };
+export interface MapPickerProps {
+  position?: { lat: number; lng: number };
+  onChange: (pos: { lat: number; lng: number }, addr?: string) => void;
 }
 
 interface GeoSearchShowLocationEvent extends L.LeafletEvent {
   location: {
     x: number; // longitude
     y: number; // latitude
+    label?: string;
   };
 }
 
 /* ---------- COMPONENT ---------- */
 export default function MapPicker({
+  position = { lat: -7.7956, lng: 110.3695 },
   onChange,
-  initialPosition = { lat: -7.7956, lng: 110.3695 }, // Default Yogyakarta
 }: MapPickerProps) {
-  const [position, setPosition] = useState(initialPosition);
+  const [markerPosition, setMarkerPosition] = useState(position);
 
   /* ---------- Marker interaction ---------- */
   const LocationMarker = () => {
     useMapEvents({
       click(e: LeafletMouseEvent) {
         const { lat, lng } = e.latlng;
-        setPosition({ lat, lng });
+        setMarkerPosition({ lat, lng });
         onChange({ lat, lng });
       },
     });
 
     return (
       <Marker
-        position={position}
+        position={markerPosition}
         icon={markerIcon}
         draggable
         eventHandlers={{
           dragend: (e: DragEndEvent) => {
             const marker = e.target as L.Marker;
             const { lat, lng } = marker.getLatLng();
-            setPosition({ lat, lng });
+            setMarkerPosition({ lat, lng });
             onChange({ lat, lng });
           },
         }}
@@ -86,14 +87,12 @@ export default function MapPicker({
 
       map.addControl(searchControl);
 
-      // ✅ Typed safely
       const handleSearch: LeafletEventHandlerFn = (event) => {
         const ev = event as Partial<GeoSearchShowLocationEvent>;
         if (!ev.location) return;
-
-        const { y: lat, x: lng } = ev.location;
-        setPosition({ lat, lng });
-        onChange({ lat, lng });
+        const { y: lat, x: lng, label } = ev.location;
+        setMarkerPosition({ lat, lng });
+        onChange({ lat, lng }, label);
         map.setView([lat, lng], 14);
       };
 
@@ -102,16 +101,15 @@ export default function MapPicker({
         map.off("geosearch/showlocation", handleSearch);
         map.removeControl(searchControl);
       };
-    }, [map]); // ✅ Hapus `onChange` dari deps
+    }, [map]);
 
     return null;
   };
 
-  /* ---------- Render ---------- */
   return (
     <div className="rounded-2xl overflow-hidden border border-[#F2E3E7] shadow-sm">
       <MapContainer
-        center={position}
+        center={markerPosition}
         zoom={13}
         style={{ height: "400px", width: "100%" }}
       >
