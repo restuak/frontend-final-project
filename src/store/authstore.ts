@@ -10,7 +10,16 @@ import {
 } from "@/interface/auth.types";
 import { BE_URL } from "@/configs/config";
 
+/* ---------------- Helper ---------------- */
+const setAxiosAuthHeader = (token?: string | null): void => {
+  if (token) {
+    axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+  } else {
+    delete axios.defaults.headers.common["Authorization"];
+  }
+};
 
+/* ---------------- State Interface ---------------- */
 interface AuthState {
   user: IJwtPayload | null;
   token: string | null;
@@ -24,15 +33,7 @@ interface AuthState {
   signOut: () => void;
 }
 
-/*  Helper */
-const setAxiosAuthHeader = (token?: string | null): void => {
-  if (token) {
-    axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-  } else {
-    delete axios.defaults.headers.common["Authorization"];
-  }
-};
-
+/* ---------------- Store ---------------- */
 const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -41,7 +42,7 @@ const useAuthStore = create<AuthState>()(
       loading: false,
       error: null,
 
-      /* LOGIN*/
+      /* LOGIN */
       signIn: async ({ role, email, password }) => {
         set({ loading: true, error: null });
         try {
@@ -56,9 +57,7 @@ const useAuthStore = create<AuthState>()(
           const { token, userPayload, tenantPayload } = res.data?.data || {};
           const payload: IJwtPayload | undefined = userPayload || tenantPayload;
 
-          if (!token || !payload) {
-            throw new Error("Invalid login response");
-          }
+          if (!token || !payload) throw new Error("Invalid login response");
 
           set({ user: payload, token });
           setAxiosAuthHeader(token);
@@ -66,7 +65,7 @@ const useAuthStore = create<AuthState>()(
           const error = err as AxiosError<{ message?: string }>;
           set({
             error:
-              error.response?.data?.message || error.message || "Login gagal",
+              error.response?.data?.message || error.message || "Login failed",
           });
           setAxiosAuthHeader(null);
           throw err;
@@ -75,7 +74,7 @@ const useAuthStore = create<AuthState>()(
         }
       },
 
-      /*REGISTER  */
+      /* REGISTER */
       signUp: async (payload) => {
         set({ loading: true, error: null });
         try {
@@ -86,7 +85,7 @@ const useAuthStore = create<AuthState>()(
             error:
               error.response?.data?.message ||
               error.message ||
-              "Register gagal",
+              "Registration failed",
           });
           throw err;
         } finally {
@@ -94,7 +93,7 @@ const useAuthStore = create<AuthState>()(
         }
       },
 
-      /*VERIFY EMAIL */
+      /* VERIFY EMAIL */
       verifyEmail: async (verifyToken) => {
         set({ loading: true, error: null });
         try {
@@ -114,7 +113,7 @@ const useAuthStore = create<AuthState>()(
             error:
               error.response?.data?.message ||
               error.message ||
-              "Verifikasi email gagal",
+              "Email verification failed",
           });
           throw err;
         } finally {
@@ -122,15 +121,17 @@ const useAuthStore = create<AuthState>()(
         }
       },
 
-      /* RESTORE SESSION */
+      /* RESTORE SESSION (auto called on app load) */
       restoreSession: async () => {
         const token = get().token;
         if (!token) return;
+
         try {
           setAxiosAuthHeader(token);
           const res = await axios.get(`${BE_URL}api/user/profile`);
           set({ user: res.data?.data || null });
-        } catch {
+        } catch (err) {
+          console.warn("Session expired or invalid token.");
           set({ user: null, token: null });
           setAxiosAuthHeader(null);
         }
@@ -152,7 +153,7 @@ const useAuthStore = create<AuthState>()(
       }),
       onRehydrateStorage: () => (state) => {
         const token = state?.token;
-        setAxiosAuthHeader(token);
+        if (token) setAxiosAuthHeader(token);
       },
     }
   )

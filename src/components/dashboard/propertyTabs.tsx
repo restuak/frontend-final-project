@@ -6,13 +6,29 @@ import Image from "next/image";
 
 // Tipe data property yang digunakan di seluruh dashboard
 export interface PropertyData {
-  slug: string;
+  id: string;
   name: string;
-  description: string;
+  description?: string;
+  slug?: string;
+  header_photo?: string | null;
+  images?: string[];
   city_id?: string;
   category_id?: string;
-  images?: string[];
+  latitude?: string | number | null;
+  longitude?: string | number | null;
+  created_at?: string;
+  updated_at?: string;
+
+  city?: {
+    id?: string;
+    name?: string;
+  };
+  category?: {
+    id?: string;
+    name?: string;
+  };
 }
+
 
 interface PropertyFormProps {
   property: PropertyData;

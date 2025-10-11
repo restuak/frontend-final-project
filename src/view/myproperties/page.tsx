@@ -4,7 +4,11 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { BE_URL } from "@/configs/config";
-import Pagination from "@/components/dashboard/pagination";
+import { MapPin, Users, BedDouble, Trash2, Edit2, Eye } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import useAuthStore from "@/store/authstore";
+
+type Picture = { url: string };
 
 interface Property {
   id: string;
@@ -12,8 +16,10 @@ interface Property {
   name: string;
   description: string;
   header_photo: string | null;
-  city?: { name: string };
+  created_at?: string;
+  city?: { name: string; province?: { name: string } };
   category?: { name: string };
+  pictures?: Picture[];
 }
 
 interface PropertyResponse {
@@ -28,24 +34,29 @@ export default function MyPropertiesView() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const { token } = useAuthStore();
 
-  // useCallback supaya tidak warning missing deps
+  const imageUrl = (p: Property) =>
+    p.pictures?.[0]?.url ||
+    p.header_photo ||
+    "https://res.cloudinary.com/dhunj7sj0/image/upload/v1699734380/noimage-restify.jpg";
+
   const fetchProperties = useCallback(async () => {
     try {
       const res = await fetch(
-        `${BE_URL}api/properties?tenant=true&page=${page}`
+        `${BE_URL}api/properties?tenant=true&page=${page}`,
+        {
+          cache: "no-store",
+        }
       );
       const data: PropertyResponse = await res.json();
-
       if (res.ok && data.items) {
         setProperties(data.items);
         setTotalPages(data.totalPages ?? 1);
       } else {
-        console.warn("Failed to load properties:", data.message);
         setProperties([]);
       }
-    } catch (err) {
-      console.error("Failed to load properties:", err);
+    } catch {
       setProperties([]);
     } finally {
       setLoading(false);
@@ -56,29 +67,61 @@ export default function MyPropertiesView() {
     void fetchProperties();
   }, [fetchProperties]);
 
+  const handleDelete = async (slug: string) => {
+    if (!token) {
+      alert("Please login again to delete this property.");
+      return;
+    }
+    const ok = confirm("Delete this property?");
+    if (!ok) return;
+
+    try {
+      const res = await fetch(`${BE_URL}api/properties/${slug}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setProperties((prev) => prev.filter((p) => p.slug !== slug));
+      } else {
+        alert(data.message || "Failed to delete");
+      }
+    } catch {
+      alert("Error deleting property");
+    }
+  };
+
   if (loading) {
     return (
-      <p className="text-center mt-10 text-gray-500">Loading properties...</p>
+      <div className="flex justify-center mt-32 text-gray-500">
+        Loading properties...
+      </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 pt-24 pb-10">
-      {/* Header */}
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-[#25171A]">My Properties</h1>
-        <Link
-          href="/properties/create"
-          className="bg-[#FF5841] text-white px-4 py-2 rounded-md hover:bg-[#C53678] transition"
-        >
-          + Add Property
+    <div className="max-w-7xl mx-auto px-4 pt-24 pb-16">
+      <div className="flex justify-between items-center mb-10">
+        <div>
+          <h1 className="text-3xl font-semibold text-[#25171A]">
+            My Properties
+          </h1>
+          <p className="text-gray-500 mt-1">
+            Manage your property listings and rooms available for rent.
+          </p>
+        </div>
+        <Link href="/properties/create">
+          <Button className="bg-[#FF5841] hover:bg-[#C53678] text-white rounded-lg">
+            + Add New Property
+          </Button>
         </Link>
       </div>
 
-      {/* Empty state */}
       {properties.length === 0 ? (
-        <div className="text-center mt-10">
-          <p className="text-gray-600 mb-4">You don’t have any property yet.</p>
+        <div className="text-center py-16 border rounded-2xl bg-[#fff9f9]">
+          <p className="text-gray-600 mb-4">
+            You don’t have any property listed yet.
+          </p>
           <Link
             href="/properties/create"
             className="bg-[#FF5841] text-white px-5 py-2 rounded-md hover:bg-[#C53678] transition"
@@ -88,46 +131,123 @@ export default function MyPropertiesView() {
         </div>
       ) : (
         <>
-          {/* Property list */}
-          <div className="grid md:grid-cols-3 gap-6">
+          <p className="text-gray-600 mb-4">
+            {properties.length} {properties.length === 1 ? "Item" : "Items"}{" "}
+            Found
+          </p>
+
+          <div className="grid md:grid-cols-3 gap-8">
             {properties.map((p) => (
               <div
                 key={p.id}
-                className="border rounded-xl shadow-sm hover:shadow-md transition bg-white overflow-hidden"
+                className="border rounded-2xl bg-white shadow-sm hover:shadow-md transition overflow-hidden group"
               >
-                <Image
-                  src={p.header_photo || "/img/default-property.jpg"}
-                  alt={p.name}
-                  width={400}
-                  height={250}
-                  className="object-cover w-full h-52"
-                />
-                <div className="p-4">
-                  <h3 className="text-lg font-semibold mb-1">{p.name}</h3>
-                  <p className="text-sm text-gray-600 mb-2">
-                    {p.city?.name ?? "Unknown City"} ·{" "}
-                    {p.category?.name ?? "No Category"}
+                <div className="relative">
+                  <Image
+                    src={imageUrl(p)}
+                    alt={p.name}
+                    width={600}
+                    height={400}
+                    className="w-full h-56 object-cover transition group-hover:brightness-90"
+                  />
+                  <div className="absolute top-3 left-3 flex gap-2">
+                    {p.category?.name && (
+                      <span className="bg-[#FF5841] text-white text-xs px-3 py-1 rounded-full shadow-sm">
+                        {p.category.name}
+                      </span>
+                    )}
+                    {p.city?.name && (
+                      <span className="bg-[#C53678] text-white text-xs px-3 py-1 rounded-full shadow-sm">
+                        {p.city.name}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-5 space-y-2">
+                  <h3 className="text-lg font-semibold truncate text-[#25171A]">
+                    {p.name}
+                  </h3>
+                  <p className="text-sm text-gray-600 flex items-center gap-1">
+                    <MapPin size={14} />
+                    {p.city?.name ?? "Unknown City"}
+                    {p.city?.province?.name ? `, ${p.city.province.name}` : ""}
                   </p>
                   <p className="text-sm text-gray-500 line-clamp-2">
-                    {p.description}
+                    {p.description || "No description available."}
                   </p>
-                  <Link
-                    href={`/dashboard/myproperties/${p.slug}/edit`}
-                    className="mt-3 inline-block text-[#FF5841] font-medium hover:underline"
-                  >
-                    Manage →
-                  </Link>
+
+                  <div className="flex items-center justify-between text-sm text-gray-500 pt-2">
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1">
+                        <BedDouble size={14} /> 1 room
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Users size={14} /> Max 1 guest
+                      </div>
+                    </div>
+                    <span className="text-[12px] text-gray-400">
+                      Created{" "}
+                      {new Date(p.created_at || Date.now()).toLocaleDateString(
+                        "en-GB"
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="border-t mt-3 pt-3 flex flex-wrap gap-2">
+                    <Link href={`/properties/${p.slug}`}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex gap-1"
+                      >
+                        <Eye size={14} /> View
+                      </Button>
+                    </Link>
+                    <Link href={`/dashboard/myproperties/${p.slug}/edit`}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex gap-1 text-[#FF5841] border-[#FF5841] hover:bg-[#FFF3F1]"
+                      >
+                        <Edit2 size={14} /> Edit
+                      </Button>
+                    </Link>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex gap-1 text-red-600 border-red-400 hover:bg-red-50"
+                      onClick={() => handleDelete(p.slug)}
+                    >
+                      <Trash2 size={14} /> Delete
+                    </Button>
+                  </div>
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Pagination */}
-          <Pagination
-            currentPage={page}
-            totalPages={totalPages}
-            onPageChange={setPage}
-          />
+          {totalPages > 1 && (
+            <div className="flex justify-center items-center gap-3 mt-10">
+              <Button
+                variant="outline"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page === 1}
+              >
+                Prev
+              </Button>
+              <span className="text-sm text-gray-600">
+                Page {page} of {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page === totalPages}
+              >
+                Next
+              </Button>
+            </div>
+          )}
         </>
       )}
     </div>

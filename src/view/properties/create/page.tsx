@@ -12,18 +12,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
-import { AlertCircle, Loader2, UploadCloud } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
-import MapPicker from "@/components/dashboard/mapPicker";
+import { AlertCircle, Loader2, UploadCloud } from "lucide-react";
+
 import useAuthStore from "@/store/authstore";
+import MapPicker from "@/components/dashboard/mapPicker";
 import { BE_URL, CLOUDINARY_CLOUD_NAME } from "@/configs/config";
 
 /* -------------------- SCHEMA -------------------- */
 const schema = z.object({
-  name: z.string().min(3, "Nama minimal 3 karakter"),
-  description: z.string().min(20, "Deskripsi minimal 20 karakter"),
-  categoryId: z.string().min(1, "Pilih kategori"),
-  cityId: z.string().min(1, "Pilih kota"),
+  name: z.string().min(3, "Property name must have at least 3 characters"),
+  description: z.string().min(20, "Description must be at least 20 characters"),
+  categoryId: z.string().min(1, "Category is required"),
+  cityId: z.string().min(1, "City is required"),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -50,10 +51,10 @@ export default function CreatePropertyView() {
   const [previews, setPreviews] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [mapPosition, setMapPosition] = useState<{ lat: number; lng: number }>({
-    lat: -7.7956,
-    lng: 110.3695, // Default: Yogyakarta
-  });
+
+  const [address, setAddress] = useState("");
+  const [lat, setLat] = useState("");
+  const [lng, setLng] = useState("");
 
   const CLOUD_NAME = CLOUDINARY_CLOUD_NAME || "dhunj7sj0";
   const UPLOAD_PRESET = "unsigned_default";
@@ -62,21 +63,22 @@ export default function CreatePropertyView() {
     control,
     handleSubmit,
     formState: { errors },
-  } = useForm<FormValues>({
-    resolver: zodResolver(schema),
-  });
+  } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
-  /* -------------------- FETCH KATEGORI & KOTA -------------------- */
+  /* -------------------- FETCH OPTIONS -------------------- */
   const fetchOptions = useCallback(async (): Promise<void> => {
     try {
       const res = await fetch(`${BE_URL}api/properties?options=true`);
       const json: OptionsResponse = await res.json();
-      if (!json.success) throw new Error(json.message || "Gagal memuat data");
+      if (!json.success)
+        throw new Error(json.message || "Failed to load options");
       setCategories(json.categories);
       setCities(json.cities);
     } catch (error) {
       const msg =
-        error instanceof Error ? error.message : "Gagal memuat kategori/kota";
+        error instanceof Error
+          ? error.message
+          : "Failed to load categories or cities";
       setErrorMsg(msg);
     } finally {
       setLoadingOptions(false);
@@ -87,7 +89,18 @@ export default function CreatePropertyView() {
     void fetchOptions();
   }, [fetchOptions]);
 
-  /* -------------------- UPLOAD FOTO KE CLOUDINARY -------------------- */
+  /* -------------------- MAP PICKER -------------------- */
+  const handleMapChange = (pos: {
+    lat: number;
+    lng: number;
+    address?: string;
+  }) => {
+    setLat(pos.lat.toString());
+    setLng(pos.lng.toString());
+    if (pos.address) setAddress(pos.address);
+  };
+
+  /* -------------------- UPLOAD IMAGES -------------------- */
   const uploadAll = useCallback(async (): Promise<string[]> => {
     const urls: string[] = [];
     for (let i = 0; i < files.length; i++) {
@@ -104,7 +117,7 @@ export default function CreatePropertyView() {
       const data: { secure_url?: string; error?: { message?: string } } =
         await res.json();
       if (!res.ok || !data.secure_url)
-        throw new Error(data.error?.message || "Upload gagal");
+        throw new Error(data.error?.message || "Upload failed");
 
       urls.push(data.secure_url);
       setProgress(Math.round(((i + 1) / files.length) * 100));
@@ -112,16 +125,15 @@ export default function CreatePropertyView() {
     return urls;
   }, [files, CLOUD_NAME]);
 
-  /* -------------------- HANDLE FILE INPUT -------------------- */
   const onFilesChange = (e: ChangeEvent<HTMLInputElement>): void => {
     const list = e.target.files;
     if (!list) return;
     const arr = Array.from(list);
-    setFiles(arr);
-    setPreviews(arr.map((f) => URL.createObjectURL(f)));
+    setFiles((prev) => [...prev, ...arr]);
+    setPreviews((prev) => [...prev, ...arr.map((f) => URL.createObjectURL(f))]);
   };
 
-  /* -------------------- SUBMIT FORM -------------------- */
+  /* -------------------- SUBMIT -------------------- */
   const onSubmit = async (values: FormValues): Promise<void> => {
     try {
       setBusy(true);
@@ -134,8 +146,9 @@ export default function CreatePropertyView() {
         city_id: values.cityId,
         header_photo: imageUrls[0],
         pictures: imageUrls,
-        lat: mapPosition.lat,
-        lng: mapPosition.lng,
+        address,
+        lat,
+        lng,
       };
 
       const res = await fetch(`${BE_URL}api/properties`, {
@@ -149,12 +162,12 @@ export default function CreatePropertyView() {
 
       const data: { success?: boolean; message?: string } = await res.json();
       if (!res.ok || !data.success)
-        throw new Error(data.message || "Gagal menyimpan properti");
+        throw new Error(data.message || "Failed to save property");
 
       router.push("/dashboard/myproperties");
     } catch (error) {
       const msg =
-        error instanceof Error ? error.message : "Terjadi kesalahan umum";
+        error instanceof Error ? error.message : "An unexpected error occurred";
       setErrorMsg(msg);
     } finally {
       setBusy(false);
@@ -166,11 +179,11 @@ export default function CreatePropertyView() {
     [busy, loadingOptions]
   );
 
-  /* -------------------- RENDER -------------------- */
+  /* -------------------- UI -------------------- */
   return (
-    <section className="max-w-5xl mx-auto pt-24 pb-12 px-4">
-      <h1 className="text-3xl font-semibold text-center mb-6">
-        Tambah Properti Baru
+    <section className="max-w-6xl mx-auto pt-24 pb-16 px-4">
+      <h1 className="text-3xl font-semibold text-center mb-8">
+        Create a New Property
       </h1>
 
       {errorMsg && (
@@ -184,32 +197,29 @@ export default function CreatePropertyView() {
         onSubmit={handleSubmit(onSubmit)}
         className="grid md:grid-cols-5 gap-6"
       >
-        <div className="md:col-span-3 space-y-5">
-          {/* === FORM DATA PROPERTI === */}
+        <div className="md:col-span-3 space-y-6">
           <Card className="rounded-3xl shadow-sm">
             <CardContent className="p-6 space-y-4">
-              {/* Nama Properti */}
-              <Label>Nama Properti</Label>
+              <Label>Property Name</Label>
               <Controller
                 name="name"
                 control={control}
                 render={({ field }) => (
-                  <Input {...field} placeholder="Contoh: Villa Mawar" />
+                  <Input {...field} placeholder="Example: Villa Mawar" />
                 )}
               />
               {errors.name && (
                 <p className="text-xs text-red-600">{errors.name.message}</p>
               )}
 
-              {/* Deskripsi */}
-              <Label>Deskripsi</Label>
+              <Label>Description</Label>
               <Controller
                 name="description"
                 control={control}
                 render={({ field }) => (
                   <Textarea
                     rows={5}
-                    placeholder="Ceritakan detail properti..."
+                    placeholder="Describe your property..."
                     {...field}
                   />
                 )}
@@ -220,8 +230,7 @@ export default function CreatePropertyView() {
                 </p>
               )}
 
-              {/* ✅ Kategori */}
-              <Label>Kategori</Label>
+              <Label>Category</Label>
               <Controller
                 name="categoryId"
                 control={control}
@@ -231,7 +240,7 @@ export default function CreatePropertyView() {
                     className="w-full border rounded-xl p-2 bg-[#FFFAFA]"
                     disabled={loadingOptions}
                   >
-                    <option value="">Pilih kategori</option>
+                    <option value="">Select category</option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -246,8 +255,7 @@ export default function CreatePropertyView() {
                 </p>
               )}
 
-              {/* ✅ Kota */}
-              <Label>Kota</Label>
+              <Label>City</Label>
               <Controller
                 name="cityId"
                 control={control}
@@ -257,7 +265,7 @@ export default function CreatePropertyView() {
                     className="w-full border rounded-xl p-2 bg-[#FFFAFA]"
                     disabled={loadingOptions}
                   >
-                    <option value="">Pilih kota</option>
+                    <option value="">Select city</option>
                     {cities.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -272,22 +280,42 @@ export default function CreatePropertyView() {
             </CardContent>
           </Card>
 
-          {/* === MAP PICKER === */}
+          {/* MAP */}
           <Card className="rounded-3xl shadow-sm">
             <CardContent className="p-6 space-y-3">
-              <Label>Lokasi Properti di Peta</Label>
-              <MapPicker onChange={setMapPosition} />
+              <Label>Property Location</Label>
+              <MapPicker onChange={handleMapChange} />
               <p className="text-xs text-gray-500 mt-2">
-                Posisi: {mapPosition.lat.toFixed(4)},{" "}
-                {mapPosition.lng.toFixed(4)}
+                Position: {lat || "-"}, {lng || "-"}
               </p>
+              <Label>Full Address</Label>
+              <Input
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Auto-filled or edit manually"
+              />
+              <div className="grid grid-cols-2 gap-3 mt-2">
+                <div>
+                  <Label>Latitude</Label>
+                  <Input value={lat} readOnly className="bg-gray-50" />
+                </div>
+                <div>
+                  <Label>Longitude</Label>
+                  <Input value={lng} readOnly className="bg-gray-50" />
+                </div>
+              </div>
             </CardContent>
           </Card>
 
-          {/* === UPLOAD FOTO === */}
+          {/* PHOTOS */}
           <Card className="rounded-3xl shadow-sm">
             <CardContent className="p-6 space-y-3">
-              <Label>Foto Properti</Label>
+              <Label>Property Photos</Label>
+              <p className="text-sm text-gray-500">
+                Upload multiple photos showing the exterior, interior, and
+                surrounding area. The first image will be used as the main cover
+                photo.
+              </p>
               <div className="border border-dashed rounded-xl p-4 flex items-center gap-3">
                 <UploadCloud className="h-5 w-5" />
                 <Input
@@ -317,7 +345,6 @@ export default function CreatePropertyView() {
             </CardContent>
           </Card>
 
-          {/* === SUBMIT BUTTON === */}
           <div className="flex justify-end">
             <Button
               type="submit"
@@ -325,7 +352,7 @@ export default function CreatePropertyView() {
               className="bg-[#C53678] hover:bg-[#a72d65] text-white rounded-xl"
             >
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {busy ? "Menyimpan..." : "Simpan Properti"}
+              {busy ? "Saving..." : "Save Property"}
             </Button>
           </div>
         </div>

@@ -7,6 +7,7 @@ import axios from "axios";
 import { MapPin, ChevronLeft, ChevronRight } from "lucide-react";
 import { PropertyParams } from "@/interface/property.types";
 import { BE_URL } from "@/configs/config";
+import useLoadingStore from "@/store/loadingstore";
 
 const TAKE = 50;
 const VISIBLE_COUNT = 10;
@@ -14,15 +15,15 @@ const VISIBLE_COUNT = 10;
 export default function PropertiesShowcase() {
   const [properties, setProperties] = useState<PropertyParams[]>([]);
   const [allCategories, setAllCategories] = useState<string[]>(["all"]);
-  const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("all");
   const [city, setCity] = useState<string | null>(null);
   const [page, setPage] = useState(0);
 
-  // ✅ gunakan useCallback agar tidak jadi missing deps di useEffect
+  const { showLoading, hideLoading } = useLoadingStore();
+
   const fetchProperties = useCallback(
     async (opts?: { city?: string; category?: string }) => {
-      setLoading(true);
+      showLoading();
       try {
         const params: Record<string, string | number> = {
           take: TAKE,
@@ -44,15 +45,28 @@ export default function PropertiesShowcase() {
           ? data.data
           : [];
 
-        // filter properti yang punya gambar
         results = results.filter(
-          (p) => typeof p.imageUrl === "string" && p.imageUrl.trim() !== ""
+          (p) =>
+            typeof p.imageUrl === "string" && p.imageUrl.trim() !== "" && p.name
         );
+
+        // fallback kalau tidak ada hasil untuk kota terdeteksi
+        if (results.length === 0 && opts?.city) {
+          console.warn(`No results for ${opts.city}, fallback to all`);
+          const { data: allData } = await axios.get(`${BE_URL}api/properties`, {
+            params: { take: TAKE },
+          });
+          results = Array.isArray(allData?.items)
+            ? allData.items
+            : Array.isArray(allData?.data)
+            ? allData.data
+            : [];
+        }
 
         setProperties(results);
         setPage(0);
 
-        // kategori unik
+        // Kategori unik
         const uniqueCats = Array.from(
           new Set(
             results
@@ -66,17 +80,16 @@ export default function PropertiesShowcase() {
         setProperties([]);
         setAllCategories(["all"]);
       } finally {
-        setLoading(false);
+        hideLoading();
       }
     },
-    []
+    [showLoading, hideLoading]
   );
 
   useEffect(() => {
     fetchProperties({ category, city: city ?? undefined });
   }, [category, city, fetchProperties]);
 
-  // auto slide tiap 6 detik
   useEffect(() => {
     if (!properties.length) return;
     const interval = setInterval(() => {
@@ -87,27 +100,55 @@ export default function PropertiesShowcase() {
     return () => clearInterval(interval);
   }, [properties]);
 
-  const handleEnableLocation = () => {
-    if (navigator.geolocation) {
+  const handleEnableLocation = async () => {
+    showLoading();
+    try {
+      if (!navigator.geolocation) {
+        fetchProperties({ category });
+        return;
+      }
+
       navigator.geolocation.getCurrentPosition(
-        async () => {
-          const userCity = "Jakarta"; // placeholder city
-          setCity(userCity);
-          fetchProperties({ city: userCity, category });
+        async (pos) => {
+          const { latitude, longitude } = pos.coords;
+
+          const geoRes = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`
+          );
+          const geoData = await geoRes.json();
+
+          let detectedCity =
+            geoData.address.city ||
+            geoData.address.town ||
+            geoData.address.village ||
+            null;
+
+          if (detectedCity) {
+            detectedCity = detectedCity
+              .replace(/kota\s+/i, "")
+              .replace(/kabupaten\s+/i, "")
+              .trim();
+          }
+
+          setCity(detectedCity);
+          await fetchProperties({ city: detectedCity ?? undefined, category });
         },
         () => {
           fetchProperties({ category });
         }
       );
-    } else {
+    } catch (err) {
+      console.error("Geolocation failed:", err);
       fetchProperties({ category });
+    } finally {
+      hideLoading();
     }
   };
 
-  if (loading)
-    return <p className="text-center my-10">Loading properties...</p>;
   if (!properties.length)
-    return <p className="text-center my-10">No properties found.</p>;
+    return (
+      <p className="text-center my-10 text-gray-500">No properties found.</p>
+    );
 
   const start = page * VISIBLE_COUNT;
   const currentItems = properties.slice(start, start + VISIBLE_COUNT);
@@ -115,7 +156,7 @@ export default function PropertiesShowcase() {
   return (
     <section className="max-w-7xl mx-auto px-6 py-10">
       <h2 className="text-2xl font-bold text-center mb-6">
-        Rekomendasi Untukmu
+        Recommended For You
       </h2>
 
       <div className="flex justify-center mt-8">
@@ -124,11 +165,10 @@ export default function PropertiesShowcase() {
           className="flex items-center gap-2 px-5 py-3 text-sm rounded-lg border hover:bg-gray-50 transition"
         >
           <MapPin className="w-4 h-4" />
-          {city ? `Lokasi: ${city}` : "Gunakan Lokasi"}
+          {city ? `Location: ${city}` : "Use My Location"}
         </button>
       </div>
 
-      {/* Filter kategori */}
       <div className="flex justify-center gap-3 mb-6 mt-6 flex-wrap">
         {allCategories.map((cat) => (
           <button
@@ -140,14 +180,11 @@ export default function PropertiesShowcase() {
                 : "bg-gray-100 text-gray-700 hover:bg-gray-200"
             }`}
           >
-            {cat === "all"
-              ? "Semua"
-              : cat.charAt(0).toUpperCase() + cat.slice(1)}
+            {cat === "all" ? "All" : cat.charAt(0).toUpperCase() + cat.slice(1)}
           </button>
         ))}
       </div>
 
-      {/* Carousel Grid */}
       <div className="relative">
         <button
           onClick={() =>
@@ -171,7 +208,9 @@ export default function PropertiesShowcase() {
             >
               <div className="relative w-full h-40 sm:h-48 lg:h-56">
                 <Image
-                  src={p.imageUrl || "/img/default-property.jpg"}
+                  src={
+                    p.imageUrl || p.header_photo || "/img/default-property.jpg"
+                  }
                   alt={p.name}
                   fill
                   className="object-cover"
@@ -183,7 +222,9 @@ export default function PropertiesShowcase() {
                 <h3 className="font-semibold text-base lg:text-lg line-clamp-1">
                   {p.name}
                 </h3>
-                <p className="text-sm text-gray-600">{p.city}</p>
+                <p className="text-sm text-gray-600 line-clamp-1">
+                  {p.city || "-"}
+                </p>
                 <p className="text-sm text-[#FF5841] font-semibold">
                   Rp {Number(p.price ?? 0).toLocaleString("id-ID")}
                 </p>

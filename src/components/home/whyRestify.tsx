@@ -5,23 +5,23 @@ import { Home, ShieldCheck, Percent, Headset } from "lucide-react";
 export default function WhyRestify() {
   const features = [
     {
-      title: "Seperti Rumah Sendiri",
-      desc: "Kami berkomitmen menghadirkan pengalaman yang nyaman dan personal, sehingga setiap masa tinggal terasa seperti di rumah sendiri.",
+      title: "Feels Like Home",
+      desc: "We’re committed to creating a comfortable, personalized experience so every stay feels just like home.",
       icon: <Home className="w-10 h-10 text-[#FF5841]" />,
     },
     {
-      title: "Penyewa Terverifikasi",
-      desc: "Keamanan dan kepercayaan adalah prioritas kami. Setiap penyewa wajib melalui proses verifikasi sebelum bergabung.",
+      title: "Verified Tenants",
+      desc: "Your safety and trust are our top priorities. Every tenant goes through a verification process before joining.",
       icon: <ShieldCheck className="w-10 h-10 text-[#FF5841]" />,
     },
     {
-      title: "Diskon Spesial",
-      desc: "Nikmati harga terbaik dengan promo musiman dan penawaran khusus agar perjalananmu lebih hemat.",
+      title: "Special Discounts",
+      desc: "Enjoy the best prices with seasonal promotions and exclusive offers to make your trips more affordable.",
       icon: <Percent className="w-10 h-10 text-[#FF5841]" />,
     },
     {
-      title: "24/7 Dukungan",
-      desc: "Tim kami selalu siap membantu, kapanpun kamu butuh bantuan dalam pemesanan maupun selama menginap.",
+      title: "24/7 Support",
+      desc: "Our team is always ready to assist you — anytime you need help with booking or during your stay.",
       icon: <Headset className="w-10 h-10 text-[#FF5841]" />,
     },
   ];
@@ -29,7 +29,7 @@ export default function WhyRestify() {
   return (
     <section className="py-12 px-6 max-w-6xl mx-auto">
       <h2 className="text-3xl font-bold text-center mb-10 text-herogreen">
-        Kenapa RESTIFY?
+        Why RESTIFY?
       </h2>
       <div className="grid grid-cols-2 gap-6">
         {features.map((f, i) => (

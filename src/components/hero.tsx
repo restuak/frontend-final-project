@@ -53,9 +53,10 @@ export default function Hero() {
         <div className="absolute inset-0">
           <Image
             src={images[current]}
-            alt="destination"
+            alt="background destination"
             fill
             priority
+            sizes="100vw"
             className="object-cover transition-all duration-700"
           />
           <div className="absolute inset-0 bg-black/40" />
@@ -64,16 +65,16 @@ export default function Hero() {
         <div className="relative z-10 h-full flex flex-col items-center justify-center max-w-7xl mx-auto px-6 text-center">
           <div className="text-white max-w-3xl mb-8">
             <h1 className="text-5xl lg:text-6xl font-bold leading-snug drop-shadow-lg">
-              Booking villa & hotel terbaik <br /> dengan harga promo
+              Book the best villas & hotels <br /> at special prices
             </h1>
             <p className="mt-4 text-lg text-gray-200 drop-shadow">
-              Temukan penginapan impianmu dengan mudah, cepat, dan hemat.
+              Find your dream stay easily, quickly, and affordably.
             </p>
           </div>
 
-          <div className="w-full max-w-4xl">
+          {/* <div className="w-full max-w-4xl">
             <SearchBar onSearch={handleSearch} />
-          </div>
+          </div> */}
         </div>
       </div>
 
@@ -82,19 +83,21 @@ export default function Hero() {
         <div className="absolute inset-0">
           <Image
             src={images[current]}
-            alt="destination"
+            alt="background destination mobile"
             fill
             priority
+            sizes="100vw"
             className="object-cover transition-all duration-700"
           />
-          <div className="absolute inset-0 bg-black/50 flex flex-col justify-center items-center px-4 text-center">
-            <h1 className="text-white text-2xl font-bold leading-snug mb-4 drop-shadow-lg">
-              Booking villa & hotel terbaik dengan harga promo
-            </h1>
-            <div className="w-full max-w-md">
-              <SearchBar onSearch={handleSearch} />
-            </div>
-          </div>
+        </div>
+
+        <div className="absolute inset-0 bg-black/50 flex flex-col justify-center items-center px-4 text-center">
+          <h1 className="text-white text-2xl font-bold leading-snug mb-4 drop-shadow-lg">
+            Book the best villas & hotels at special prices
+          </h1>
+          {/* <div className="w-full max-w-md">
+            <SearchBar onSearch={handleSearch} />
+          </div> */}
         </div>
       </div>
     </section>

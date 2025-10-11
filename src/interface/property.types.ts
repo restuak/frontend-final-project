@@ -6,6 +6,7 @@ export interface PropertyParams {
   city: string;
   property?: string;
   imageUrl: string | null;
+  header_photo?: string | null;
   price: number;
   rating: number;
   category?: string;

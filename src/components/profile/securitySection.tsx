@@ -102,7 +102,7 @@ export default function SecuritySection({ profile }: SecuritySectionProps) {
               Forgot Password
             </h2>
             <p className="text-sm text-[#4A3B3F]">
-              Kami akan mengirim tautan reset password ke email Anda.
+              Send a reset link to your email.
             </p>
           </div>
         </div>
@@ -114,7 +114,7 @@ export default function SecuritySection({ profile }: SecuritySectionProps) {
           {busyForgot ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
-            "Kirim Tautan Reset"
+            "Send Reset Link"
           )}
         </Button>
         {msgForgot && <p className="text-sm mt-2">{msgForgot}</p>}
@@ -131,7 +131,7 @@ export default function SecuritySection({ profile }: SecuritySectionProps) {
               Change Password
             </h2>
             <p className="text-sm text-[#4A3B3F]">
-              Masukkan password lama untuk mengubah ke password baru.
+              Input old passpword.
             </p>
           </div>
         </div>
@@ -140,7 +140,7 @@ export default function SecuritySection({ profile }: SecuritySectionProps) {
           type="password"
           value={oldPassword}
           onChange={(e) => setOldPassword(e.target.value)}
-          placeholder="Password lama"
+          placeholder="Old Password"
           className="h-11 rounded-xl border-[#F2E3E7] bg-[#FFFAFA]"
         />
         <Input
@@ -166,7 +166,7 @@ export default function SecuritySection({ profile }: SecuritySectionProps) {
             {busyChange ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              "Ubah Password"
+              "Change Password"
             )}
           </Button>
         </div>

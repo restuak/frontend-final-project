@@ -4,6 +4,7 @@ import "./globals.css";
 import Navbar from "@/components/navbar";
 import Footer from "@/components/footer";
 import "leaflet/dist/leaflet.css";
+import GlobalLoading from "@/components/globalloading";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -28,6 +29,7 @@ export default function RootLayout({
         className={` ${poppins.variable} antialiased bg-[#FFFAFA] text-[#25171A] flex flex-col min-h-screen`}
         suppressHydrationWarning
       >
+         <GlobalLoading />
         <Navbar />
         <main className="flex-1 bg-[#ffffff]">{children}</main>
         <Footer />

@@ -1,9 +1,9 @@
 import Hero from "@/components/hero";
-import WhyRestify from "@/components/other/whyRestify";
-import PartnerPayment from "@/components/other/partnerPayment";
-import PartnerTenant from "@/components/other/partnerTenant";
-import CityCarousel from "@/components/listing/propertyByCity";
-import PropertiesCarousel from "@/components/listing/propertyPage";
+import WhyRestify from "@/components/home/whyRestify";
+import PartnerPayment from "@/components/home/partnerPayment";
+import PartnerTenant from "@/components/home/partnerTenant";
+import CityCarousel from "@/components/home/propertyByCity";
+import PropertiesCarousel from "@/components/home/propertyPage";
 
 export default function HomeView() {
   return (

@@ -22,21 +22,21 @@ export default function Footer() {
             className="mb-3"
           />
           <p className="max-w-xs">
-            Temukan dan pesan penginapan terbaik dengan harga terbaik.
+            Discover and book the best stays at the best prices.
           </p>
         </div>
 
         {/* Links Section */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 w-full text-center justify-center">
-          {/* Perusahaan */}
+          {/* Company */}
           <div className="flex flex-col items-center">
-            <h3 className="font-semibold mb-3">PERUSAHAAN</h3>
+            <h3 className="font-semibold mb-3">COMPANY</h3>
             <ul className="space-y-2">
               <li>
-                <Link href="#">Tentang Kami</Link>
+                <Link href="#">About Us</Link>
               </li>
               <li>
-                <Link href="#">Karier</Link>
+                <Link href="#">Careers</Link>
               </li>
               <li>
                 <Link href="#">Blog</Link>
@@ -44,25 +44,25 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Dukungan */}
+          {/* Support */}
           <div className="flex flex-col items-center">
-            <h3 className="font-semibold mb-3">DUKUNGAN</h3>
+            <h3 className="font-semibold mb-3">SUPPORT</h3>
             <ul className="space-y-2">
               <li>
-                <Link href="#">Pusat Bantuan</Link>
+                <Link href="#">Help Center</Link>
               </li>
               <li>
-                <Link href="#">Syarat & Ketentuan</Link>
+                <Link href="#">Terms & Conditions</Link>
               </li>
               <li>
-                <Link href="#">Kebijakan Privasi</Link>
+                <Link href="#">Privacy Policy</Link>
               </li>
             </ul>
           </div>
 
-          {/* Ikuti Kami */}
+          {/* Follow Us */}
           <div className="flex flex-col items-center">
-            <h3 className="font-semibold mb-3">IKUTI KAMI</h3>
+            <h3 className="font-semibold mb-3">FOLLOW US</h3>
             <div className="flex justify-center gap-4">
               <Link href="#">
                 <FaFacebookF className="text-lg hover:text-gray-300" />
@@ -79,7 +79,7 @@ export default function Footer() {
 
         {/* Copyright */}
         <div className="text-center py-6 border-t border-[#ffffff] mt-8 w-full text-xs">
-          © {new Date().getFullYear()} RESTIFY. All Right Reserved.
+          © {new Date().getFullYear()} RESTIFY. All Rights Reserved.
         </div>
       </div>
     </footer>

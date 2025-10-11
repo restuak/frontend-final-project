@@ -7,18 +7,16 @@ import {
   CarouselItem,
 } from "@/components/ui/carousel";
 import AutoScroll from "embla-carousel-auto-scroll";
-import { payments } from "../../data/payment";
+import { tenants } from "@/data/tenants";
 
-export default function PartnerPayment() {
+export default function PartnerTenant() {
   return (
-    <section className="py-12 bg-white text-mainText">
+    <section className="py-12 pb-0 bg-offWhite text-mainText">
       <div className="max-w-6xl mx-auto px-6">
-        <h2 className="text-2xl font-bold mb-2 text-center">
-          Partner Pembayaran Resmi
-        </h2>
+        <h2 className="text-2xl font-bold mb-2 text-center">Hotel Partners</h2>
         <p className="mb-6 text-gray-700 text-center">
-          Kami bekerja sama dengan berbagai penyedia layanan pembayaran agar
-          transaksi Anda selalu aman dan lancar.
+          We partner with both local and international hotel networks to ensure
+          your comfort wherever you stay.
         </p>
 
         <Carousel
@@ -35,16 +33,16 @@ export default function PartnerPayment() {
           className="w-full"
         >
           <CarouselContent className="flex items-center">
-            {payments.map((logo, idx) => (
+            {tenants.map((logo, idx) => (
               <CarouselItem
                 key={idx}
                 className="basis-1/3 md:basis-1/6 flex items-center justify-center"
               >
                 <Image
                   src={logo}
-                  alt="Payment Partner"
-                  width={60}
-                  height={50}
+                  alt="Hotel Partner"
+                  width={70}
+                  height={60}
                   className="object-contain"
                 />
               </CarouselItem>
