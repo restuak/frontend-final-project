@@ -76,7 +76,7 @@ export default function PropertiesView() {
     setGuests,
   ]);
 
-  // ✅ Format helper (ambil hanya YYYY-MM-DD)
+  //  Format helper (ambil hanya YYYY-MM-DD)
   const formatDate = (d?: Date | string | null): string | undefined => {
     if (!d) return undefined;
     const dateObj = d instanceof Date ? d : new Date(d);
@@ -86,7 +86,7 @@ export default function PropertiesView() {
 
   return (
     <div className="max-w-7xl mx-auto px-6 pt-28 pb-28">
-      {/* 🔍 Search Bar */}
+      {/* Search Bar */}
       <div className="mb-6">
         <SearchBar
           onSearch={({ location, duration }) => {
