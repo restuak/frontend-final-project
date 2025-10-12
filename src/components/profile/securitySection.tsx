@@ -18,7 +18,7 @@ interface SecuritySectionProps {
 export default function SecuritySection({ profile }: SecuritySectionProps) {
   const { token } = useAuthStore();
 
-  // Forgot Password
+  // Forgot Password (send reset link)
   const [busyForgot, setBusyForgot] = useState(false);
   const [msgForgot, setMsgForgot] = useState("");
 
@@ -31,7 +31,7 @@ export default function SecuritySection({ profile }: SecuritySectionProps) {
 
   /* ============= Handlers ============= */
 
-  // Forgot Password (kirim link ke email)
+  // Forgot Password — send reset link to user's email
   const sendResetLink = async (): Promise<void> => {
     if (!profile?.email) return;
     setBusyForgot(true);
@@ -43,21 +43,22 @@ export default function SecuritySection({ profile }: SecuritySectionProps) {
         body: JSON.stringify({ email: profile.email }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data?.message || "Gagal kirim link reset");
-      setMsgForgot("Tautan reset password sudah dikirim ke email.");
+      if (!res.ok)
+        throw new Error(data?.message || "Failed to send reset link.");
+      setMsgForgot("A password reset link has been sent to your email.");
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
-      setMsgForgot(error || "Gagal mengirim tautan reset");
+      setMsgForgot(error || "Failed to send reset link.");
     } finally {
       setBusyForgot(false);
     }
   };
 
-  // Change Password (pakai oldPassword)
+  // Change Password — requires the old password
   const changePassword = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
     if (newPassword !== confirmPass) {
-      setMsgChange("Konfirmasi password tidak cocok.");
+      setMsgChange("Password confirmation does not match.");
       return;
     }
     setBusyChange(true);
@@ -75,14 +76,15 @@ export default function SecuritySection({ profile }: SecuritySectionProps) {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data?.message || "Gagal ubah password");
-      setMsgChange("Password berhasil diubah.");
+      if (!res.ok)
+        throw new Error(data?.message || "Failed to change password.");
+      setMsgChange("Password updated successfully.");
       setOldPassword("");
       setNewPassword("");
       setConfirmPass("");
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
-      setMsgChange(error || "Error ubah password");
+      setMsgChange(error || "Error updating password.");
     } finally {
       setBusyChange(false);
     }
@@ -102,10 +104,11 @@ export default function SecuritySection({ profile }: SecuritySectionProps) {
               Forgot Password
             </h2>
             <p className="text-sm text-[#4A3B3F]">
-              Send a reset link to your email.
+              Send a password reset link to your registered email address.
             </p>
           </div>
         </div>
+
         <Button
           onClick={sendResetLink}
           disabled={busyForgot}
@@ -117,7 +120,10 @@ export default function SecuritySection({ profile }: SecuritySectionProps) {
             "Send Reset Link"
           )}
         </Button>
-        {msgForgot && <p className="text-sm mt-2">{msgForgot}</p>}
+
+        {msgForgot && (
+          <p className="text-sm mt-2 text-[#4A3B3F]">{msgForgot}</p>
+        )}
       </div>
 
       {/* Change Password */}
@@ -131,7 +137,7 @@ export default function SecuritySection({ profile }: SecuritySectionProps) {
               Change Password
             </h2>
             <p className="text-sm text-[#4A3B3F]">
-              Input old passpword.
+              Enter your current password and create a new one.
             </p>
           </div>
         </div>
@@ -140,21 +146,23 @@ export default function SecuritySection({ profile }: SecuritySectionProps) {
           type="password"
           value={oldPassword}
           onChange={(e) => setOldPassword(e.target.value)}
-          placeholder="Old Password"
+          placeholder="Current password"
           className="h-11 rounded-xl border-[#F2E3E7] bg-[#FFFAFA]"
         />
+
         <Input
           type="password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          placeholder="Password baru"
+          placeholder="New password"
           className="h-11 rounded-xl border-[#F2E3E7] bg-[#FFFAFA]"
         />
+
         <Input
           type="password"
           value={confirmPass}
           onChange={(e) => setConfirmPass(e.target.value)}
-          placeholder="Konfirmasi password baru"
+          placeholder="Confirm new password"
           className="h-11 rounded-xl border-[#F2E3E7] bg-[#FFFAFA]"
         />
 
@@ -164,13 +172,27 @@ export default function SecuritySection({ profile }: SecuritySectionProps) {
             className="rounded-xl bg-[#C53678] px-6 text-white hover:bg-[#a72d65]"
           >
             {busyChange ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <>
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                Updating...
+              </>
             ) : (
               "Change Password"
             )}
           </Button>
         </div>
-        {msgChange && <p className="text-sm mt-2">{msgChange}</p>}
+
+        {msgChange && (
+          <p
+            className={`text-sm mt-2 ${
+              msgChange.toLowerCase().includes("success")
+                ? "text-green-600"
+                : "text-red-500"
+            }`}
+          >
+            {msgChange}
+          </p>
+        )}
       </form>
     </section>
   );
