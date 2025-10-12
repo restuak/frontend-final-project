@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import axios from "axios";
 import { BE_URL } from "@/configs/config";
-import useLoadingStore from "@/store/loadingstore";
 
 interface Property {
   id: string;
@@ -23,17 +22,16 @@ interface City {
 export default function PopularCities() {
   const [cities, setCities] = useState<City[]>([]);
   const [loading, setLoading] = useState(true);
-  const { showLoading, hideLoading } = useLoadingStore();
 
   useEffect(() => {
     const fetchCities = async () => {
       try {
-        showLoading();
         const { data } = await axios.get(`${BE_URL}api/properties`, {
           params: { take: 500 },
           headers: { "Cache-Control": "no-store" },
         });
 
+      
         const props: Property[] = Array.isArray(data?.data)
           ? data.data
           : Array.isArray(data?.items)
@@ -68,12 +66,11 @@ export default function PopularCities() {
         setCities([]);
       } finally {
         setLoading(false);
-        hideLoading();
       }
     };
 
     fetchCities();
-  }, [showLoading, hideLoading]);
+  }, []);
 
   if (loading) return <p className="text-center my-10">Loading cities...</p>;
   if (!cities.length)
@@ -102,7 +99,7 @@ export default function PopularCities() {
             </div>
             <div className="p-3 text-center">
               <h3 className="font-semibold text-lg md:text-xl">{city.name}</h3>
-              <p className="text-sm text-gray-500">{city.count} properties</p>
+              <p className="text-sm text-gray-500">{city.count} properti</p>
             </div>
           </Link>
         ))}

@@ -7,198 +7,185 @@ import "react-date-range/dist/theme/default.css";
 import axios from "axios";
 import { BE_URL } from "@/configs/config";
 import { SearcPropsParams } from "@/interface/property.types";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
-interface PropertyItem {
-  city?: string;
+interface CityResponse {
+  id: string;
+  name: string;
+}
+
+interface DateRangeType {
+  startDate?: Date;
+  endDate?: Date;
+  key: string;
 }
 
 export default function SearchBar({ onSearch }: SearcPropsParams) {
-  const [location, setLocation] = useState("");
-  const [locationSuggestions, setLocationSuggestions] = useState<string[]>([]);
+  const [city, setCity] = useState<string>("");
+  const [citySuggestions, setCitySuggestions] = useState<string[]>([]);
   const [allCities, setAllCities] = useState<string[]>([]);
+  const [openCalendar, setOpenCalendar] = useState(false);
+  const [dateRange, setDateRange] = useState<DateRangeType[]>([
+    { startDate: undefined, endDate: undefined, key: "selection" },
+  ]);
 
-  const [showDate, setShowDate] = useState(false);
-  const [dateRange, setDateRange] = useState<
-    { startDate?: Date; endDate?: Date; key: string }[]
-  >([{ startDate: undefined, endDate: undefined, key: "selection" }]);
-
-  const [showGuests, setShowGuests] = useState(false);
-  const [guests, setGuests] = useState<{ adults?: number; children?: number }>(
-    {}
-  );
-
-  // 🔹 ambil daftar kota unik dari backend
+  // ===== Fetch Cities =====
   useEffect(() => {
-    const fetchCities = async (): Promise<void> => {
+    const fetchCities = async () => {
       try {
-        const { data } = await axios.get<{
-          success: boolean;
-          data: PropertyItem[];
-        }>(`${BE_URL}api/properties/`);
-        if (data?.success && Array.isArray(data.data)) {
-          const rawCities = data.data
-            .map((p) => p.city)
-            .filter((c): c is string => Boolean(c));
+        const { data } = await axios.get(
+          `${BE_URL}api/properties?options=true`
+        );
+        if (data?.success && Array.isArray(data.cities)) {
+          const rawCities: string[] = data.cities
+            .map((c: CityResponse) => String(c.name).split(",")[0])
+            .filter((name: string) => name.trim().length > 0);
           setAllCities([...new Set(rawCities)]);
         }
-      } catch (error) {
-        console.error("Failed to fetch cities:", error);
+      } catch {
+        setAllCities([]);
       }
     };
     fetchCities();
   }, []);
 
-  const handleLocationChange = (val: string): void => {
-    setLocation(val);
-    if (val.length > 0) {
-      setLocationSuggestions(
-        allCities.filter((c) => c.toLowerCase().includes(val.toLowerCase()))
+  // ===== Handlers =====
+  const handleCityChange = (val: string) => {
+    setCity(val);
+    if (val.trim().length > 0) {
+      const filtered = allCities.filter((c: string) =>
+        c.toLowerCase().includes(val.toLowerCase())
       );
+      setCitySuggestions(filtered);
     } else {
-      setLocationSuggestions([]);
+      setCitySuggestions([]);
     }
   };
 
-  const handleDateChange = (ranges: RangeKeyDict): void => {
-    const { startDate, endDate } = ranges.selection;
+  const handleDateChange = (ranges: RangeKeyDict) => {
+    const selection = ranges.selection;
     setDateRange([
       {
-        startDate: startDate ?? undefined,
-        endDate: endDate ?? undefined,
+        startDate: selection.startDate,
+        endDate: selection.endDate,
         key: "selection",
       },
     ]);
   };
 
-  const handleSearch = (): void => {
+  const handleReset = () => {
+    setDateRange([
+      { startDate: undefined, endDate: undefined, key: "selection" },
+    ]);
+  };
+
+  const handleSearch = () => {
     const start = dateRange[0]?.startDate;
     const end = dateRange[0]?.endDate;
-
-    if (!location && !start && !end && !guests.adults && !guests.children) {
-      onSearch({});
-      return;
-    }
-
     onSearch({
-      location: location || undefined,
-      duration: start || end ? { startDate: start, endDate: end } : undefined,
-      guests:
-        guests.adults || guests.children
-          ? { adults: guests.adults ?? 0, children: guests.children ?? 0 }
+      location: city || undefined,
+      duration:
+        start && end
+          ? { startDate: start as Date, endDate: end as Date }
           : undefined,
     });
   };
 
+  // ===== Render =====
   return (
-    <div className="w-full bg-white shadow-md rounded-xl p-4 flex flex-col sm:flex-row gap-4 relative">
-      {/* Location */}
+    <div className="w-full bg-white/90 backdrop-blur-md shadow-lg rounded-2xl p-4 flex flex-col sm:flex-row gap-4 relative z-[50]">
+      {/* City Input */}
       <div className="flex-1 relative">
         <input
           type="text"
-          placeholder="Location"
-          value={location}
-          onChange={(e) => handleLocationChange(e.target.value)}
-          className="w-full border rounded-lg px-4 py-2"
+          placeholder="Search city..."
+          value={city}
+          onChange={(e) => handleCityChange(e.target.value)}
+          className="w-full border rounded-lg px-4 py-2 text-[#4A3B3F] placeholder:text-[#4A3B3F] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#FF5841]"
         />
-        {locationSuggestions.length > 0 && (
-          <ul className="absolute z-20 bg-white border rounded mt-1 shadow w-full text-sm max-h-40 overflow-y-auto">
-            {locationSuggestions.map((s) => (
+        {citySuggestions.length > 0 && (
+          <ul className="absolute z-[60] bg-white border rounded mt-1 shadow w-full text-sm max-h-40 overflow-y-auto">
+            {citySuggestions.map((suggestion: string) => (
               <li
-                key={s}
+                key={suggestion}
                 className="px-3 py-2 hover:bg-gray-100 cursor-pointer"
                 onClick={() => {
-                  setLocation(s);
-                  setLocationSuggestions([]);
+                  setCity(suggestion);
+                  setCitySuggestions([]);
                 }}
               >
-                {s}
+                {suggestion}
               </li>
             ))}
           </ul>
         )}
       </div>
 
-      {/* Date Range */}
+      {/* Date Button */}
       <div className="flex-1 relative">
         <button
-          onClick={() => setShowDate((prev) => !prev)}
-          className="w-full border rounded-lg px-4 py-2 text-left"
+          onClick={() => setOpenCalendar(true)}
+          className="w-full border rounded-lg px-4 py-2 text-left text-[#4A3B3F] placeholder:text-[#4A3B3F] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#FF5841]"
         >
           {dateRange[0].startDate && dateRange[0].endDate
-            ? `${dateRange[0].startDate.toLocaleDateString()} - ${dateRange[0].endDate.toLocaleDateString()}`
-            : "Select Dates"}
+            ? `${dateRange[0].startDate?.toLocaleDateString(
+                "en-GB"
+              )} - ${dateRange[0].endDate?.toLocaleDateString("en-GB")}`
+            : "Pick your date"}
         </button>
-        {showDate && (
-          <div className="absolute z-20 mt-2 bg-white shadow-lg p-3 rounded-lg">
-            <DateRange
-              ranges={dateRange}
-              onChange={handleDateChange}
-              moveRangeOnFirstSelection={false}
-              editableDateInputs
-            />
-            <button
-              onClick={() => setShowDate(false)}
-              className="mt-2 px-3 py-1 bg-[#FF5841] text-white rounded"
-            >
-              Ok
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Guests */}
-      <div className="w-48 relative">
-        <button
-          onClick={() => setShowGuests((prev) => !prev)}
-          className="w-full border rounded-lg px-4 py-2 text-left"
-        >
-          {guests.adults || guests.children
-            ? `${guests.adults ?? 0} Adults, ${guests.children ?? 0} Children`
-            : "Guests"}
-        </button>
-        {showGuests && (
-          <div className="absolute z-20 mt-2 bg-white shadow-lg p-3 rounded-lg w-56">
-            <div className="flex justify-between items-center mb-2">
-              <span>Dewasa</span>
-              <input
-                type="number"
-                min={0}
-                value={guests.adults ?? ""}
-                onChange={(e) =>
-                  setGuests({ ...guests, adults: Number(e.target.value) })
-                }
-                className="w-16 border rounded px-2 py-1"
-              />
-            </div>
-            <div className="flex justify-between items-center">
-              <span>Anak</span>
-              <input
-                type="number"
-                min={0}
-                value={guests.children ?? ""}
-                onChange={(e) =>
-                  setGuests({ ...guests, children: Number(e.target.value) })
-                }
-                className="w-16 border rounded px-2 py-1"
-              />
-            </div>
-            <button
-              onClick={() => setShowGuests(false)}
-              className="mt-3 w-full px-3 py-1 bg-[#FF5841] text-white rounded"
-            >
-              Ok
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Search Button */}
       <button
         onClick={handleSearch}
-        className="bg-[#FF5841] text-white px-6 py-2 rounded-lg hover:bg-[#e14d38]"
+        className="bg-[#FF5841] text-white px-6 py-2 rounded-lg hover:bg-[#C53678] transition font-medium cursor-pointer"
       >
-        Cari
+        Search
       </button>
+
+      {/* ===== Popup Calendar ===== */}
+      <Dialog open={openCalendar} onOpenChange={setOpenCalendar}>
+        <DialogContent className="max-w-md bg-white rounded-xl shadow-lg">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold text-[#25171A]">
+              Pick Your Date
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="pt-2">
+            <DateRange
+              ranges={dateRange as any}
+              onChange={handleDateChange}
+              moveRangeOnFirstSelection={false}
+              showDateDisplay={false}
+              editableDateInputs={false}
+              months={1}
+              direction="horizontal"
+              rangeColors={["#FF5841"]}
+            />
+
+            <div className="flex justify-end gap-2 mt-4">
+              <button
+                onClick={handleReset}
+                className="px-4 py-1.5 text-sm rounded bg-[#C53678] text-white hover:bg-[#a02c62]"
+              >
+                Reset
+              </button>
+              <button
+                onClick={() => setOpenCalendar(false)}
+                className="px-4 py-1.5 text-sm rounded bg-[#FF5841] text-white hover:bg-[#e14d38]"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

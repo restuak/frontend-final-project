@@ -10,7 +10,7 @@ import { BE_URL } from "@/configs/config";
 import useLoadingStore from "@/store/loadingstore";
 
 const TAKE = 50;
-const VISIBLE_COUNT = 10;
+const VISIBLE_COUNT = 5;
 
 export default function PropertiesShowcase() {
   const [properties, setProperties] = useState<PropertyParams[]>([]);
@@ -18,9 +18,68 @@ export default function PropertiesShowcase() {
   const [category, setCategory] = useState("all");
   const [city, setCity] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const { showLoading, hideLoading } = useLoadingStore();
 
+  // Fetch default (fallback) data
+  const fetchDefault = async () => {
+    try {
+      const { data } = await axios.get(`${BE_URL}api/properties`, {
+        params: { take: TAKE, sort: "rating_desc" },
+      });
+      const items: PropertyParams[] = Array.isArray(data?.items)
+        ? data.items
+        : [];
+      setProperties(items.slice(0, 10));
+      setErrorMsg(null);
+    } catch {
+      setProperties([]);
+    }
+  };
+
+  // Cari properti dalam radius ≤ 30 km dari kota
+  const handleNearbyFallback = async (cityName: string) => {
+    try {
+      const geo = await fetch(
+        `https://nominatim.openstreetmap.org/search?city=${encodeURIComponent(
+          cityName
+        )}&countrycodes=ID&format=json&limit=1`
+      );
+      const [loc] = await geo.json();
+      if (!loc?.lat || !loc?.lon) {
+        setErrorMsg("No properties near you");
+        await fetchDefault();
+        return;
+      }
+
+      const latNum = Number(loc.lat);
+      const lonNum = Number(loc.lon);
+      const { data } = await axios.get(`${BE_URL}api/properties`);
+      const all: PropertyParams[] = data?.items ?? [];
+
+      const nearby = all.filter((p) => {
+        if (!p.latitude || !p.longitude) return false;
+        const dx = (Number(p.latitude) - latNum) * 111;
+        const dy = (Number(p.longitude) - lonNum) * 111;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        return dist <= 30;
+      });
+
+      if (nearby.length === 0) {
+        setErrorMsg("No properties near you");
+        await fetchDefault();
+      } else {
+        setProperties(nearby);
+        setErrorMsg(null);
+      }
+    } catch {
+      setErrorMsg("No properties near you");
+      await fetchDefault();
+    }
+  };
+
+  // Fetch utama
   const fetchProperties = useCallback(
     async (opts?: { city?: string; category?: string }) => {
       showLoading();
@@ -29,7 +88,6 @@ export default function PropertiesShowcase() {
           take: TAKE,
           sort: "rating_desc",
         };
-
         if (opts?.city) params.city = opts.city;
         if (opts?.category && opts.category !== "all")
           params.category = opts.category;
@@ -50,23 +108,15 @@ export default function PropertiesShowcase() {
             typeof p.imageUrl === "string" && p.imageUrl.trim() !== "" && p.name
         );
 
-        // fallback kalau tidak ada hasil untuk kota terdeteksi
         if (results.length === 0 && opts?.city) {
-          console.warn(`No results for ${opts.city}, fallback to all`);
-          const { data: allData } = await axios.get(`${BE_URL}api/properties`, {
-            params: { take: TAKE },
-          });
-          results = Array.isArray(allData?.items)
-            ? allData.items
-            : Array.isArray(allData?.data)
-            ? allData.data
-            : [];
+          await handleNearbyFallback(opts.city);
+          return;
         }
 
         setProperties(results);
         setPage(0);
+        setErrorMsg(null);
 
-        // Kategori unik
         const uniqueCats = Array.from(
           new Set(
             results
@@ -75,10 +125,10 @@ export default function PropertiesShowcase() {
           )
         );
         setAllCategories(["all", ...uniqueCats]);
-      } catch (err) {
-        console.error("Failed to fetch properties:", err);
+      } catch {
         setProperties([]);
         setAllCategories(["all"]);
+        setErrorMsg("Failed to load properties");
       } finally {
         hideLoading();
       }
@@ -86,10 +136,12 @@ export default function PropertiesShowcase() {
     [showLoading, hideLoading]
   );
 
+  // Fetch awal
   useEffect(() => {
     fetchProperties({ category, city: city ?? undefined });
   }, [category, city, fetchProperties]);
 
+  // Auto-slide carousel
   useEffect(() => {
     if (!properties.length) return;
     const interval = setInterval(() => {
@@ -100,18 +152,19 @@ export default function PropertiesShowcase() {
     return () => clearInterval(interval);
   }, [properties]);
 
+  // Dapatkan lokasi pengguna
   const handleEnableLocation = async () => {
     showLoading();
     try {
       if (!navigator.geolocation) {
-        fetchProperties({ category });
+        setErrorMsg("Location access not supported");
+        await fetchDefault();
         return;
       }
 
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
           const { latitude, longitude } = pos.coords;
-
           const geoRes = await fetch(
             `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`
           );
@@ -131,15 +184,21 @@ export default function PropertiesShowcase() {
           }
 
           setCity(detectedCity);
-          await fetchProperties({ city: detectedCity ?? undefined, category });
+          if (detectedCity)
+            await fetchProperties({ city: detectedCity, category });
+          else {
+            setErrorMsg("No properties near you");
+            await fetchDefault();
+          }
         },
-        () => {
-          fetchProperties({ category });
+        async () => {
+          setErrorMsg("No properties near you");
+          await fetchDefault();
         }
       );
-    } catch (err) {
-      console.error("Geolocation failed:", err);
-      fetchProperties({ category });
+    } catch {
+      setErrorMsg("No properties near you");
+      await fetchDefault();
     } finally {
       hideLoading();
     }
@@ -147,7 +206,9 @@ export default function PropertiesShowcase() {
 
   if (!properties.length)
     return (
-      <p className="text-center my-10 text-gray-500">No properties found.</p>
+      <p className="text-center my-10 text-gray-500">
+        {errorMsg ?? "No properties found."}
+      </p>
     );
 
   const start = page * VISIBLE_COUNT;
@@ -158,6 +219,8 @@ export default function PropertiesShowcase() {
       <h2 className="text-2xl font-bold text-center mb-6">
         Recommended For You
       </h2>
+
+      {errorMsg && <p className="text-center text-red-500 mb-4">{errorMsg}</p>}
 
       <div className="flex justify-center mt-8">
         <button
@@ -173,7 +236,7 @@ export default function PropertiesShowcase() {
         {allCategories.map((cat) => (
           <button
             key={cat}
-            onClick={() => setCategory(cat)}
+            onClick={() => setCategory(cat || "all")}
             className={`px-4 py-2 rounded-full text-sm font-medium transition ${
               category === cat
                 ? "bg-[#FF5841] text-white"
@@ -208,9 +271,7 @@ export default function PropertiesShowcase() {
             >
               <div className="relative w-full h-40 sm:h-48 lg:h-56">
                 <Image
-                  src={
-                    p.imageUrl || p.header_photo || "/img/default-property.jpg"
-                  }
+                  src={p.imageUrl || "/img/default-property.jpg"}
                   alt={p.name}
                   fill
                   className="object-cover"

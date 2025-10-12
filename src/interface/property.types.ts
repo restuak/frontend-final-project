@@ -10,6 +10,9 @@ export interface PropertyParams {
   price: number;
   rating: number;
   category?: string;
+  facilities?: string[];
+  latitude?: string | number | null;
+  longitude?: string | number | null;
 }
 
 export interface PropsParams {

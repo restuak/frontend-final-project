@@ -9,15 +9,11 @@ import {
   useMap,
 } from "react-leaflet";
 import { GeoSearchControl, OpenStreetMapProvider } from "leaflet-geosearch";
-import L, {
-  LeafletMouseEvent,
-  DragEndEvent,
-  LeafletEventHandlerFn,
-} from "leaflet";
+import L, { LeafletMouseEvent, DragEndEvent } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet-geosearch/dist/geosearch.css";
 
-/* ---------- ICON ---------- */
+/* ---------- FIX 1: Proper Marker Icon ---------- */
 const markerIcon = L.icon({
   iconUrl: "https://cdn-icons-png.flaticon.com/512/684/684908.png",
   iconSize: [30, 30],
@@ -26,10 +22,13 @@ const markerIcon = L.icon({
 
 /* ---------- TYPES ---------- */
 export interface MapPickerProps {
+  /** Default position (center + marker) */
   position?: { lat: number; lng: number };
+  /** Callback triggered when user moves marker or searches location */
   onChange: (pos: { lat: number; lng: number }, addr?: string) => void;
 }
 
+/** Custom event type for leaflet-geosearch */
 interface GeoSearchShowLocationEvent extends L.LeafletEvent {
   location: {
     x: number; // longitude
@@ -38,14 +37,19 @@ interface GeoSearchShowLocationEvent extends L.LeafletEvent {
   };
 }
 
-/* ---------- COMPONENT ---------- */
+/* ---------- MAIN COMPONENT ---------- */
 export default function MapPicker({
   position = { lat: -7.7956, lng: 110.3695 },
   onChange,
 }: MapPickerProps) {
   const [markerPosition, setMarkerPosition] = useState(position);
 
-  /* ---------- Marker interaction ---------- */
+  /* ---------- FIX 2: Update map center when prop changes ---------- */
+  useEffect(() => {
+    setMarkerPosition(position);
+  }, [position]);
+
+  /* ---------- MARKER INTERACTION ---------- */
   const LocationMarker = () => {
     useMapEvents({
       click(e: LeafletMouseEvent) {
@@ -72,13 +76,13 @@ export default function MapPicker({
     );
   };
 
-  /* ---------- Search Control ---------- */
-  const SearchControl = (): null => {
+  /* ---------- SEARCH CONTROL ---------- */
+  const SearchControl = () => {
     const map = useMap();
 
     useEffect(() => {
       const provider = new OpenStreetMapProvider();
-      const searchControl = GeoSearchControl({
+      const searchControl = new (GeoSearchControl as any)({
         provider,
         style: "bar",
         showMarker: false,
@@ -87,7 +91,7 @@ export default function MapPicker({
 
       map.addControl(searchControl);
 
-      const handleSearch: LeafletEventHandlerFn = (event) => {
+      const handleSearch = (event: any) => {
         const ev = event as Partial<GeoSearchShowLocationEvent>;
         if (!ev.location) return;
         const { y: lat, x: lng, label } = ev.location;
@@ -97,6 +101,7 @@ export default function MapPicker({
       };
 
       map.on("geosearch/showlocation", handleSearch);
+
       return () => {
         map.off("geosearch/showlocation", handleSearch);
         map.removeControl(searchControl);
@@ -106,11 +111,13 @@ export default function MapPicker({
     return null;
   };
 
+  /* ---------- RENDER ---------- */
   return (
-    <div className="rounded-2xl overflow-hidden border border-[#F2E3E7] shadow-sm">
+    <div className="rounded-2xl overflow-hidden border border-[#F2E3E7] shadow-sm z-10">
       <MapContainer
         center={markerPosition}
         zoom={13}
+        scrollWheelZoom
         style={{ height: "400px", width: "100%" }}
       >
         <TileLayer

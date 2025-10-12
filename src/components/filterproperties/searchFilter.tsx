@@ -4,17 +4,18 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { BE_URL } from "@/configs/config";
 import { CityPropsParams } from "@/interface/property.types";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
-const CATEGORY_OPTIONS = [
-  "all",
-  "hotel",
-  "villa",
-  "apartment",
-  "resort",
-  "guesthouse",
-];
-
-const FACILITY_OPTIONS = ["wifi", "pool", "parking", "ac"];
+interface Option {
+  id: string;
+  name: string;
+}
 
 export default function SearchFilters({
   category,
@@ -28,86 +29,77 @@ export default function SearchFilters({
   city,
   setCity,
 }: CityPropsParams) {
-  const [cityOptions, setCityOptions] = useState<string[]>([]);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [cityOptions, setCityOptions] = useState<Option[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<Option[]>([]);
+  const [facilityOptions, setFacilityOptions] = useState<Option[]>([]);
+  const [open, setOpen] = useState(false);
 
-  // ✅ Fetch daftar kota dari API property
+  /* =======================================================
+     Fetch categories, cities, and facilities
+  ======================================================= */
   useEffect(() => {
-    const fetchCities = async () => {
+    const fetchOptions = async () => {
       try {
         const { data } = await axios.get(`${BE_URL}api/properties`, {
-          params: { take: 500 },
+          params: { options: "true" },
         });
 
-        const props: { city?: string }[] = data?.data || data?.items || [];
-        const uniqueCities = Array.from(
-          new Set(
-            props
-              .map((p) => p.city)
-              .filter((c): c is string => Boolean(c && c.trim()))
-          )
+        const { categories, cities, facilities } = data || {};
+
+        setCityOptions(
+          (cities || []).map((c: any) => ({
+            id: c.id,
+            name: String(c.name).split(",")[0].trim(),
+          }))
         );
 
-        setCityOptions(uniqueCities);
+        setCategoryOptions([
+          { id: "all", name: "All" },
+          ...(categories || []).map((c: any) => ({
+            id: c.id,
+            name: c.name,
+          })),
+        ]);
+
+        setFacilityOptions(
+          (facilities || []).map((f: any) => ({
+            id: f.id,
+            name: f.name,
+          }))
+        );
       } catch (err) {
-        console.error("Failed to fetch cities:", err);
-        setCityOptions([]);
+        console.error("Failed to fetch filter options:", err);
       }
     };
 
-    fetchCities();
+    fetchOptions();
   }, []);
 
-  // ✅ Update suggestions saat user mengetik
-  const handleCityChange = (val: string) => {
-    setCity(val);
-    if (val.length > 1) {
-      setSuggestions(
-        cityOptions.filter((c) => c.toLowerCase().includes(val.toLowerCase()))
-      );
-    } else {
-      setSuggestions([]);
-    }
-  };
-
-  // ✅ Jika user pilih suggestion
-  const handleSelectSuggestion = (val: string) => {
-    setCity(val);
-    setSuggestions([]);
-  };
-
-  return (
-    <aside className="col-span-1 space-y-6 bg-white rounded-2xl p-5 shadow-sm border border-[#F2E3E7]">
-      <h2 className="font-bold text-lg text-[#25171A]">Filter</h2>
-
-      {/* 🏙️ City Filter */}
-      <div className="relative">
+  /* =======================================================
+     Common Filter Form
+  ======================================================= */
+  const FilterForm = () => (
+    <div className="space-y-6 pb-10">
+      {/* City Dropdown */}
+      <div>
         <label className="block text-sm font-semibold mb-2 text-[#4A3B3F]">
           City
         </label>
-        <input
-          type="text"
-          value={city}
-          onChange={(e) => handleCityChange(e.target.value)}
-          placeholder="Search city..."
+        <select
           className="w-full p-2 border rounded-lg border-[#F2E3E7] bg-[#FFFAFA] focus:outline-none focus:ring-1 focus:ring-[#C53678]"
-        />
-        {suggestions.length > 0 && (
-          <ul className="absolute z-10 bg-white border border-gray-200 rounded-lg mt-1 max-h-40 overflow-y-auto w-full shadow-md">
-            {suggestions.map((s, i) => (
-              <li
-                key={i}
-                className="px-3 py-2 cursor-pointer hover:bg-[#FCE9F2]"
-                onClick={() => handleSelectSuggestion(s)}
-              >
-                {s}
-              </li>
-            ))}
-          </ul>
-        )}
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+        >
+          <option value="">Select City</option>
+          {cityOptions.map((c) => (
+            <option key={c.id} value={c.name}>
+              {c.name}
+            </option>
+          ))}
+        </select>
       </div>
 
-      {/* 🏷️ Category */}
+      {/* Category */}
       <div>
         <label className="block text-sm font-semibold mb-2 text-[#4A3B3F]">
           Category
@@ -117,15 +109,15 @@ export default function SearchFilters({
           onChange={(e) => setCategory(e.target.value)}
           className="w-full p-2 border rounded-lg border-[#F2E3E7] bg-[#FFFAFA] focus:outline-none focus:ring-1 focus:ring-[#C53678]"
         >
-          {CATEGORY_OPTIONS.map((c) => (
-            <option key={c} value={c}>
-              {c === "all" ? "All" : c.charAt(0).toUpperCase() + c.slice(1)}
+          {categoryOptions.map((c) => (
+            <option key={c.id} value={c.name.toLowerCase()}>
+              {c.name}
             </option>
           ))}
         </select>
       </div>
 
-      {/* 💰 Price */}
+      {/* Max Price */}
       <div>
         <label className="block text-sm font-semibold mb-2 text-[#4A3B3F]">
           Max Price
@@ -144,39 +136,89 @@ export default function SearchFilters({
         </p>
       </div>
 
-      {/* 🧩 Facilities */}
+      {/* Facilities */}
       <div>
         <label className="block text-sm font-semibold mb-2 text-[#4A3B3F]">
           Facilities
         </label>
         <div className="grid grid-cols-2 gap-2">
-          {FACILITY_OPTIONS.map((f) => (
-            <label key={f} className="flex items-center gap-2 text-sm">
+          {facilityOptions.map((f) => (
+            <label key={f.id} className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                checked={facilities.includes(f)}
+                checked={facilities.includes(f.name.toLowerCase())}
                 onChange={() =>
                   setFacilities(
-                    facilities.includes(f)
-                      ? facilities.filter((x) => x !== f)
-                      : [...facilities, f]
+                    facilities.includes(f.name.toLowerCase())
+                      ? facilities.filter((x) => x !== f.name.toLowerCase())
+                      : [...facilities, f.name.toLowerCase()]
                   )
                 }
                 className="accent-[#C53678]"
               />
-              <span className="capitalize">{f}</span>
+              <span className="capitalize">{f.name}</span>
             </label>
           ))}
         </div>
       </div>
 
-      {/* 🔄 Reset Button */}
-      <button
+      {/* Reset */}
+      <Button
         onClick={resetFilters}
         className="w-full bg-[#FCE9F2] hover:bg-[#FFDCEB] text-[#C53678] font-medium rounded-xl py-2 transition"
       >
         Reset Filters
-      </button>
-    </aside>
+      </Button>
+    </div>
+  );
+
+  /* =======================================================
+     Responsive Layout
+  ======================================================= */
+  return (
+    <>
+      {/* 🖥️ Desktop Sidebar */}
+      <aside className="hidden sm:block col-span-1 space-y-6 bg-white rounded-2xl p-5 shadow-sm border border-[#F2E3E7]">
+        <h2 className="font-bold text-lg text-[#25171A]">Filter</h2>
+        <FilterForm />
+      </aside>
+
+      {/* 📱 Mobile Button + Modal */}
+      <div className="sm:hidden flex justify-center ">
+        <Button
+          onClick={() => setOpen(true)}
+          className="bg-[#FF5841] text-white font-semibold py-2 px-5 rounded-full shadow-md"
+        >
+          Open Filters
+        </Button>
+
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent
+            className="
+              bg-white/95 backdrop-blur-md border border-[#F2E3E7] shadow-lg
+              rounded-2xl max-w-[90%] w-full mx-auto mt-4 sm:max-w-md
+              p-5 overflow-y-auto max-h-[85vh]
+              flex flex-col items-center
+            "
+          >
+            <DialogHeader className="sticky top-0 bg-white/90 w-full text-center z-10 pb-2 border-b border-gray-200">
+              <DialogTitle className="text-center text-lg font-bold text-[#25171A]">
+                Filters
+              </DialogTitle>
+            </DialogHeader>
+
+            <div className="w-full mt-4">
+              <FilterForm />
+              <Button
+                onClick={() => setOpen(false)}
+                className="mt-4 w-full bg-[#FF5841] text-white font-semibold rounded-xl py-2"
+              >
+                Apply Filters
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </>
   );
 }

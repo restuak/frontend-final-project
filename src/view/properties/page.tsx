@@ -7,7 +7,7 @@ import SearchFilters from "../../components/filterproperties/searchFilter";
 import SearchResults from "../../components/filterproperties/searchResult";
 import { useSearchProperties } from "../../components/filterproperties/usePropertySearch";
 
-export default function PropertiesView () {
+export default function PropertiesView() {
   const {
     loading,
     properties,
@@ -32,7 +32,7 @@ export default function PropertiesView () {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Helper untuk update query di URL
+  // Helper: update URL query params
   const updateQuery = (newParams: Record<string, string | undefined>): void => {
     const params = new URLSearchParams(searchParams.toString());
     Object.entries(newParams).forEach(([key, val]) => {
@@ -42,7 +42,7 @@ export default function PropertiesView () {
     router.push(`/properties?${params.toString()}`);
   };
 
-  // Memoized query values untuk dependency aman
+  // Ambil query dari URL
   const queryValues = useMemo(() => {
     return {
       city: searchParams.get("city"),
@@ -55,7 +55,7 @@ export default function PropertiesView () {
     };
   }, [searchParams]);
 
-  // Ambil filter dari URL sekali di awal atau saat query berubah
+  // Terapkan query ke state store
   useEffect(() => {
     if (queryValues.city) setCity(queryValues.city);
     if (queryValues.category) setCategory(queryValues.category);
@@ -76,26 +76,32 @@ export default function PropertiesView () {
     setGuests,
   ]);
 
+  // ✅ Format helper (ambil hanya YYYY-MM-DD)
+  const formatDate = (d?: Date | string | null): string | undefined => {
+    if (!d) return undefined;
+    const dateObj = d instanceof Date ? d : new Date(d);
+    if (isNaN(dateObj.getTime())) return undefined;
+    return dateObj.toISOString().split("T")[0];
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-6 pt-28 pb-28">
-      {/* Search Bar */}
+      {/* 🔍 Search Bar */}
       <div className="mb-6">
         <SearchBar
-          onSearch={({ location, duration, guests: guestObj }) => {
-            const totalGuests =
-              (guestObj?.adults ?? 0) + (guestObj?.children ?? 0);
+          onSearch={({ location, duration }) => {
+            const startDate = formatDate(duration?.startDate);
+            const endDate = formatDate(duration?.endDate);
 
             setCity(location ?? "");
-            setStartDate(duration?.startDate?.toISOString());
-            setEndDate(duration?.endDate?.toISOString());
-            setGuests(totalGuests);
+            setStartDate(startDate);
+            setEndDate(endDate);
             setCurrentPage(1);
 
             updateQuery({
               city: location || undefined,
-              startDate: duration?.startDate?.toISOString(),
-              endDate: duration?.endDate?.toISOString(),
-              guests: totalGuests ? String(totalGuests) : undefined,
+              startDate,
+              endDate,
             });
           }}
         />
@@ -136,7 +142,7 @@ export default function PropertiesView () {
           }}
         />
 
-        {/* Search Results */}
+        {/* Results */}
         <SearchResults
           loading={loading}
           properties={properties}
