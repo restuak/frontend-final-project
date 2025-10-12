@@ -9,25 +9,14 @@ import {
   IJwtPayload,
 } from "@/interface/auth.types";
 import { BE_URL } from "@/configs/config";
+import { AuthStoreState } from "@/interface/store/authStore.types";
 
 const setAxiosAuthHeader = (token?: string | null): void => {
   if (token) axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
   else delete axios.defaults.headers.common["Authorization"];
 };
 
-interface AuthState {
-  user: IJwtPayload | null;
-  token: string | null;
-  loading: boolean;
-  error: string | null;
-  signIn: (payload: ILoginParam) => Promise<void>;
-  signUp: (payload: IRegisterParam) => Promise<void>;
-  verifyEmail: (token: string) => Promise<void>;
-  restoreSession: () => Promise<void>;
-  signOut: () => void;
-}
-
-const useAuthStore = create<AuthState>()(
+const useAuthStore = create<AuthStoreState>()(
   persist(
     (set, get) => ({
       user: null,

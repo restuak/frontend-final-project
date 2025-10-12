@@ -1,22 +1,15 @@
 import { create } from "zustand";
-
-interface SearchState {
-  location: string;
-  setLocation: (loc: string) => void;
-  dateRange: { startDate: Date | null; endDate: Date | null };
-  setDateRange: (range: {
-    startDate: Date | null;
-    endDate: Date | null;
-  }) => void;
-  guests: { adults: number; children: number };
-  setGuests: (g: { adults: number; children: number }) => void;
-}
+import {
+  SearchState,
+  DateRange,
+  GuestCount,
+} from "@/interface/store/searchStore.types";
 
 export const useSearchStore = create<SearchState>((set) => ({
   location: "",
   setLocation: (loc) => set({ location: loc }),
-  dateRange: { startDate: null, endDate: null },
+  dateRange: { startDate: null, endDate: null } as DateRange,
   setDateRange: (range) => set({ dateRange: range }),
-  guests: { adults: 0, children: 0 },
+  guests: { adults: 0, children: 0 } as GuestCount,
   setGuests: (g) => set({ guests: g }),
 }));

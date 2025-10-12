@@ -1,13 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-
-interface LoadingState {
-  isLoading: boolean;
-  message?: string;
-  showLoading: (msg?: string) => void;
-  hideLoading: () => void;
-}
+import { LoadingState } from "@/interface/store/loadingStore.types";
 
 const useLoadingStore = create<LoadingState>((set) => ({
   isLoading: false,

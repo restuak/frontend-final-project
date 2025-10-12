@@ -1,12 +1,6 @@
-export interface Property {
-  id: number;
-  name: string;
-  city: string;
-  type: string;
-  image?: string;
-}
+import { PropertyItem } from "@/interface/data/propertyData.types";
 
-export const properties: Property[] = [
+export const properties: PropertyItem[] = [
   {
     id: 1,
     name: "Villa Kuta",
