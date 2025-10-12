@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { DateRange, RangeKeyDict } from "react-date-range";
+import { DateRange, Range, RangeKeyDict } from "react-date-range";
 import "react-date-range/dist/styles.css";
 import "react-date-range/dist/theme/default.css";
 import axios from "axios";
@@ -19,18 +19,12 @@ interface CityResponse {
   name: string;
 }
 
-interface DateRangeType {
-  startDate?: Date;
-  endDate?: Date;
-  key: string;
-}
-
 export default function SearchBar({ onSearch }: SearcPropsParams) {
   const [city, setCity] = useState<string>("");
   const [citySuggestions, setCitySuggestions] = useState<string[]>([]);
   const [allCities, setAllCities] = useState<string[]>([]);
   const [openCalendar, setOpenCalendar] = useState(false);
-  const [dateRange, setDateRange] = useState<DateRangeType[]>([
+  const [dateRange, setDateRange] = useState<Range[]>([
     { startDate: undefined, endDate: undefined, key: "selection" },
   ]);
 
@@ -68,7 +62,8 @@ export default function SearchBar({ onSearch }: SearcPropsParams) {
   };
 
   const handleDateChange = (ranges: RangeKeyDict) => {
-    const selection = ranges.selection;
+    const selection = ranges.selection as Range | undefined;
+    if (!selection) return;
     setDateRange([
       {
         startDate: selection.startDate,
@@ -133,7 +128,7 @@ export default function SearchBar({ onSearch }: SearcPropsParams) {
           className="w-full border rounded-lg px-4 py-2 text-left text-[#4A3B3F] placeholder:text-[#4A3B3F] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#FF5841]"
         >
           {dateRange[0].startDate && dateRange[0].endDate
-            ? `${dateRange[0].startDate?.toLocaleDateString(
+          ? `${dateRange[0].startDate?.toLocaleDateString(
                 "en-GB"
               )} - ${dateRange[0].endDate?.toLocaleDateString("en-GB")}`
             : "Pick your date"}
@@ -159,7 +154,7 @@ export default function SearchBar({ onSearch }: SearcPropsParams) {
 
           <div className="pt-2">
             <DateRange
-              ranges={dateRange as any}
+              ranges={dateRange}
               onChange={handleDateChange}
               moveRangeOnFirstSelection={false}
               showDateDisplay={false}

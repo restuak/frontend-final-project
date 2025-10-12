@@ -5,16 +5,10 @@ import { useSearchParams } from "next/navigation";
 import axios from "axios";
 import { BE_URL } from "@/configs/config";
 import { PropsParams } from "@/interface/property.types";
+import { PropertyResponse } from "@/interface/hooks/propertySearch.types";
 
 const PER_PAGE = 5;
 const MAX_PRICE = 2_500_000;
-
-interface PropertyResponse {
-  data?: PropsParams[];
-  items?: PropsParams[];
-  total?: number;
-  success?: boolean;
-}
 
 export function useSearchProperties() {
   const searchParams = useSearchParams();

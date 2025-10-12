@@ -1,16 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Loader2, CheckCircle2, XCircle, ShieldCheck } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle } from "lucide-react";
 import useAuthStore from "@/store/authstore";
 
-export default function VerifyEmailConfirmView() {
+function VerifyEmailContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const { verifyEmail } = useAuthStore();
 
   const token = useMemo(() => searchParams.get("token") ?? "", [searchParams]);
@@ -31,7 +30,7 @@ export default function VerifyEmailConfirmView() {
         await verifyEmail(token);
         setPhase("success");
         setMessage("Your email has been successfully verified.");
-      } catch (err: unknown) {
+      } catch {
         const fallback =
           "Verification token is invalid or has expired. Please request a new verification link.";
         setPhase("error");
@@ -39,7 +38,7 @@ export default function VerifyEmailConfirmView() {
       }
     };
     void run();
-  }, [token, verifyEmail, router]);
+  }, [token, verifyEmail]);
 
   const renderIcon = () => {
     const iconStyle = {
@@ -144,5 +143,30 @@ export default function VerifyEmailConfirmView() {
         </CardContent>
       </Card>
     </main>
+  );
+}
+
+export default function VerifyEmailConfirmView() {
+  return (
+    <Suspense
+      fallback={
+        <main
+          className="min-h-[90vh] flex items-center justify-center px-4 py-10"
+          style={{ backgroundColor: "#FFFAFA", color: "#25171A" }}
+        >
+          <Card
+            className="w-full max-w-lg rounded-2xl border-0 shadow-xl text-center"
+            style={{ backgroundColor: "#FFFFFF" }}
+          >
+            <CardContent className="flex flex-col items-center gap-3 p-10 text-sm text-gray-600">
+              <Loader2 className="h-6 w-6 animate-spin" style={{ color: "#FF5841" }} />
+              Verifying your email...
+            </CardContent>
+          </Card>
+        </main>
+      }
+    >
+      <VerifyEmailContent />
+    </Suspense>
   );
 }

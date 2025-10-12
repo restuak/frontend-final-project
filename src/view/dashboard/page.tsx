@@ -1,42 +1,28 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { BE_URL } from "@/configs/config";
-import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
-import Pagination from "@/components/dashboard/pagination";
 import DashboardMenu from "@/components/dashboard/dashboardMenu";
 import useLoadingStore from "@/store/loadingstore";
+import {
+  DashboardStats,
+  Reservation,
+  RevenueTrend,
+} from "@/interface/view/dashboard.types";
+import DashboardLoadingState from "./components/dashboardLoadingState";
+import DashboardStatsCards from "./components/dashboardStatsCards";
+import DashboardRevenueChart from "./components/dashboardRevenueChart";
+import DashboardReservationTable from "./components/dashboardReservationTable";
+import DashboardReportsPanel from "./components/dashboardReportsPanel";
 
-interface RevenueTrend {
-  month: string;
-  total: number;
-}
-
-interface DashboardStats {
-  revenue: number;
-  totalReservations: number;
-  totalProperties: number;
-  averageRating: number;
-  revenueTrend: RevenueTrend[];
-}
-
-interface Reservation {
-  id: string;
-  property: string;
-  guest: string;
-  start_date: string;
-  end_date: string;
-  status: string;
-}
+const DEFAULT_REVENUE_TREND: RevenueTrend[] = [
+  { month: "Jan", total: 0 },
+  { month: "Feb", total: 0 },
+  { month: "Mar", total: 0 },
+  { month: "Apr", total: 0 },
+  { month: "May", total: 0 },
+  { month: "Jun", total: 0 },
+];
 
 export default function DashboardView() {
   const { showLoading, hideLoading } = useLoadingStore();
@@ -45,19 +31,61 @@ export default function DashboardView() {
     totalReservations: 0,
     totalProperties: 0,
     averageRating: 0,
-    revenueTrend: [
-      { month: "Jan", total: 0 },
-      { month: "Feb", total: 0 },
-      { month: "Mar", total: 0 },
-      { month: "Apr", total: 0 },
-      { month: "May", total: 0 },
-      { month: "Jun", total: 0 },
-    ],
+    revenueTrend: DEFAULT_REVENUE_TREND,
   });
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [page, setPage] = useState(1);
   const [geoLocation, setGeoLocation] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const statusSummary = useMemo(() => {
+    const summaryMap = new Map<string, number>();
+    reservations.forEach((reservation) => {
+      const status = reservation.status || "UNKNOWN";
+      summaryMap.set(status, (summaryMap.get(status) ?? 0) + 1);
+    });
+    return Array.from(summaryMap.entries()).map(([status, count]) => ({
+      status,
+      count,
+    }));
+  }, [reservations]);
+
+  const topProperties = useMemo(() => {
+    const propertyMap = new Map<string, number>();
+    reservations.forEach((reservation) => {
+      const propertyName = reservation.property || "Unnamed Property";
+      propertyMap.set(
+        propertyName,
+        (propertyMap.get(propertyName) ?? 0) + 1
+      );
+    });
+    return Array.from(propertyMap.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([property, count]) => ({ property, reservations: count }));
+  }, [reservations]);
+
+  const averageStay = useMemo(() => {
+    if (!reservations.length) return 0;
+    const totalNights = reservations.reduce((total, reservation) => {
+      const start = new Date(reservation.start_date);
+      const end = new Date(reservation.end_date);
+      const diff = Math.max(
+        1,
+        Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24))
+      );
+      return total + diff;
+    }, 0);
+    return totalNights / reservations.length;
+  }, [reservations]);
+
+  const occupancyRate = useMemo(() => {
+    if (!stats.totalProperties) return 0;
+    const estimatedNights = reservations.length * (averageStay || 1);
+    const availableNights = stats.totalProperties * 30; // approx monthly availability
+    if (!availableNights) return 0;
+    return Math.min(100, (estimatedNights / availableNights) * 100);
+  }, [averageStay, reservations.length, stats.totalProperties]);
 
   /* =========================================
      📍 Get Tenant Location (Geotag Awareness)
@@ -90,7 +118,7 @@ export default function DashboardView() {
       );
       const data = await res.json();
 
-      setStats({
+      setStats((prevStats) => ({
         revenue: data?.stats?.revenue ?? 0,
         totalReservations: data?.stats?.totalReservations ?? 0,
         totalProperties: data?.stats?.totalProperties ?? 0,
@@ -99,8 +127,8 @@ export default function DashboardView() {
           Array.isArray(data?.stats?.revenueTrend) &&
           data.stats.revenueTrend.length > 0
             ? data.stats.revenueTrend
-            : stats.revenueTrend,
-      });
+            : prevStats.revenueTrend,
+      }));
 
       setReservations(
         Array.isArray(data?.reservations) ? data.reservations : []
@@ -111,7 +139,7 @@ export default function DashboardView() {
       hideLoading();
       setLoading(false);
     }
-  }, [page]);
+  }, [hideLoading, page, showLoading]);
 
   useEffect(() => {
     void fetchDashboard();
@@ -121,14 +149,7 @@ export default function DashboardView() {
      🧠 Loading / Empty States
   ========================================== */
   if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-[70vh]">
-        <div className="animate-pulse text-center text-gray-500">
-          <p className="text-lg">Fetching your dashboard data...</p>
-          <p className="text-sm mt-2">Please wait a moment ⏳</p>
-        </div>
-      </div>
-    );
+    return <DashboardLoadingState isVisible={loading} />;
   }
 
   return (
@@ -149,139 +170,23 @@ export default function DashboardView() {
         <DashboardMenu />
       </div>
 
-      {/* === Stats Cards === */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          {
-            label: "Total Revenue",
-            value: `Rp ${stats.revenue.toLocaleString("id-ID")}`,
-            color: "#FF5841",
-          },
-          { label: "Total Reservations", value: stats.totalReservations },
-          { label: "Total Properties", value: stats.totalProperties },
-          {
-            label: "Average Rating",
-            value: `${stats.averageRating.toFixed(1)} / 5`,
-          },
-        ].map((card, i) => (
-          <Card
-            key={i}
-            className="shadow border border-gray-100 hover:shadow-md transition-all duration-200"
-          >
-            <CardContent className="p-4 text-center">
-              <p className="text-sm text-gray-600">{card.label}</p>
-              <h2
-                className={`text-2xl font-bold ${
-                  card.color ? "text-[#FF5841]" : "text-[#25171A]"
-                }`}
-              >
-                {card.value}
-              </h2>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <DashboardStatsCards stats={stats} />
 
-      {/* === Revenue Chart === */}
-      <Card className="shadow border border-gray-100">
-        <CardContent className="p-6">
-          <h2 className="font-semibold mb-4 text-lg text-[#25171A]">
-            Monthly Revenue Trend
-          </h2>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={stats.revenueTrend}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="month" tick={{ fill: "#333" }} />
-              <YAxis />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "#fff",
-                  borderRadius: "8px",
-                  border: "1px solid #ddd",
-                }}
-              />
-              <Line
-                type="monotone"
-                dataKey="total"
-                stroke="#FF5841"
-                strokeWidth={3}
-                activeDot={{ r: 8 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </CardContent>
-      </Card>
+      <DashboardRevenueChart revenueTrend={stats.revenueTrend} />
 
-      {/* === Reservation History === */}
-      <Card className="shadow border border-gray-100">
-        <CardContent className="p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-lg text-[#25171A]">
-              Recent Reservations
-            </h2>
-            <p className="text-sm text-gray-500">
-              Total: {stats.totalReservations}
-            </p>
-          </div>
+      <DashboardReservationTable
+        reservations={reservations}
+        totalReservations={stats.totalReservations}
+        currentPage={page}
+        onPageChange={setPage}
+      />
 
-          {reservations.length > 0 ? (
-            <>
-              <div className="overflow-x-auto rounded-lg border">
-                <table className="min-w-full text-sm">
-                  <thead className="bg-gray-50 border-b text-gray-700">
-                    <tr>
-                      <th className="p-2 text-left">Property</th>
-                      <th className="p-2 text-left">Guest</th>
-                      <th className="p-2 text-left">Check-in</th>
-                      <th className="p-2 text-left">Check-out</th>
-                      <th className="p-2 text-left">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {reservations.map((r) => (
-                      <tr key={r.id} className="border-b hover:bg-gray-50">
-                        <td className="p-2 font-medium">{r.property}</td>
-                        <td className="p-2">{r.guest}</td>
-                        <td className="p-2">
-                          {new Date(r.start_date).toLocaleDateString("id-ID")}
-                        </td>
-                        <td className="p-2">
-                          {new Date(r.end_date).toLocaleDateString("id-ID")}
-                        </td>
-                        <td className="p-2">
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-medium ${
-                              r.status === "PAID"
-                                ? "bg-green-100 text-green-700"
-                                : r.status === "CANCELED"
-                                ? "bg-red-100 text-red-700"
-                                : "bg-yellow-100 text-yellow-700"
-                            }`}
-                          >
-                            {r.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <Pagination
-                currentPage={page}
-                totalPages={Math.ceil((stats.totalReservations || 0) / 7)}
-                onPageChange={setPage}
-              />
-            </>
-          ) : (
-            <div className="text-center py-12 text-gray-500">
-              <p className="text-sm mb-2">No reservations found yet 🏡</p>
-              <p className="text-xs">
-                Once guests book your properties, they’ll appear here.
-              </p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <DashboardReportsPanel
+        statusSummary={statusSummary}
+        topProperties={topProperties}
+        occupancyRate={occupancyRate}
+        averageStay={averageStay}
+      />
     </div>
   );
 }

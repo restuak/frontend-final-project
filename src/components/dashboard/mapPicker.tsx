@@ -37,6 +37,15 @@ interface GeoSearchShowLocationEvent extends L.LeafletEvent {
   };
 }
 
+type SearchControlConfig = {
+  provider: OpenStreetMapProvider;
+  style?: "button" | "bar";
+  showMarker?: boolean;
+  retainZoomLevel?: boolean;
+};
+
+type GeoSearchControlConstructor = new (options: SearchControlConfig) => L.Control;
+
 /* ---------- MAIN COMPONENT ---------- */
 export default function MapPicker({
   position = { lat: -7.7956, lng: 110.3695 },
@@ -82,19 +91,21 @@ export default function MapPicker({
 
     useEffect(() => {
       const provider = new OpenStreetMapProvider();
-      const searchControl = new (GeoSearchControl as any)({
+      const GeoSearchControlClass = GeoSearchControl as unknown as GeoSearchControlConstructor;
+      const searchControl = new GeoSearchControlClass({
         provider,
         style: "bar",
         showMarker: false,
         retainZoomLevel: false,
-      });
+      } satisfies SearchControlConfig);
 
       map.addControl(searchControl);
 
-      const handleSearch = (event: any) => {
-        const ev = event as Partial<GeoSearchShowLocationEvent>;
-        if (!ev.location) return;
-        const { y: lat, x: lng, label } = ev.location;
+      const handleSearch = (event: L.LeafletEvent) => {
+        const geoEvent = event as Partial<GeoSearchShowLocationEvent>;
+        const { location } = geoEvent;
+        if (!location) return;
+        const { y: lat, x: lng, label } = location;
         setMarkerPosition({ lat, lng });
         onChange({ lat, lng }, label);
         map.setView([lat, lng], 14);

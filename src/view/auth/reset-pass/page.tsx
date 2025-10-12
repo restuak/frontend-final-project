@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,9 +9,8 @@ import { Lock, Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { BE_URL } from "@/configs/config";
 import Link from "next/link";
 
-export default function ResetPasswordView() {
+function ResetPasswordContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const token = useMemo(() => searchParams.get("token") ?? "", [searchParams]);
 
   const [newPassword, setNewPassword] = useState("");
@@ -149,5 +148,27 @@ export default function ResetPasswordView() {
         </CardContent>
       </Card>
     </main>
+  );
+}
+
+export default function ResetPasswordView() {
+  return (
+    <Suspense
+      fallback={
+        <main
+          className="min-h-[90vh] flex items-center justify-center px-4"
+          style={{ backgroundColor: "#FFFAFA", color: "#25171A" }}
+        >
+          <Card className="w-full max-w-md border-0 rounded-2xl shadow-xl bg-white">
+            <CardContent className="flex flex-col items-center gap-3 p-8 text-sm text-gray-600">
+              <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#FF5841" }} />
+              Loading reset form...
+            </CardContent>
+          </Card>
+        </main>
+      }
+    >
+      <ResetPasswordContent />
+    </Suspense>
   );
 }
