@@ -79,7 +79,7 @@ export default function DashboardReservationTable({
           </>
         ) : (
           <div className="text-center py-12 text-gray-500">
-            <p className="text-sm mb-2">No reservations found yet 🏡</p>
+            <p className="text-sm mb-2">No reservations found yet</p>
             <p className="text-xs">
               Once guests book your properties, they’ll appear here.
             </p>

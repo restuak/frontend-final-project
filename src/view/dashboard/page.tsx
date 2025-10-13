@@ -54,10 +54,7 @@ export default function DashboardView() {
     const propertyMap = new Map<string, number>();
     reservations.forEach((reservation) => {
       const propertyName = reservation.property || "Unnamed Property";
-      propertyMap.set(
-        propertyName,
-        (propertyMap.get(propertyName) ?? 0) + 1
-      );
+      propertyMap.set(propertyName, (propertyMap.get(propertyName) ?? 0) + 1);
     });
     return Array.from(propertyMap.entries())
       .sort((a, b) => b[1] - a[1])
@@ -87,9 +84,7 @@ export default function DashboardView() {
     return Math.min(100, (estimatedNights / availableNights) * 100);
   }, [averageStay, reservations.length, stats.totalProperties]);
 
-  /* =========================================
-     📍 Get Tenant Location (Geotag Awareness)
-  ========================================== */
+  //  Get Tenant Location (Geotag Awareness)
   useEffect(() => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
@@ -106,9 +101,7 @@ export default function DashboardView() {
     }
   }, []);
 
-  /* =========================================
-     📊 Fetch Dashboard Data
-  ========================================== */
+  // Fetch Dashboard Data
   const fetchDashboard = useCallback(async () => {
     showLoading();
     setLoading(true);
@@ -145,9 +138,7 @@ export default function DashboardView() {
     void fetchDashboard();
   }, [fetchDashboard]);
 
-  /* =========================================
-     🧠 Loading / Empty States
-  ========================================== */
+  // Loading / Empty States
   if (loading) {
     return <DashboardLoadingState isVisible={loading} />;
   }
