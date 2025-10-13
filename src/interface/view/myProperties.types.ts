@@ -1,8 +1,6 @@
 import { Dispatch, SetStateAction } from "react";
 
-export interface PropertyPicture {
-  url: string;
-}
+export type PropertyPicture = { url: string } | string;
 
 export interface PropertyLocation {
   name: string;
@@ -23,6 +21,15 @@ export interface Property {
   city?: PropertyLocation;
   category?: PropertyCategory;
   pictures?: PropertyPicture[];
+  tenant_id?: string;
+  tenantId?: string;
+  user_id?: string;
+  userId?: string;
+  owner_id?: string;
+  ownerId?: string;
+  tenant?: { id?: string };
+  user?: { id?: string };
+  owner?: { id?: string };
 }
 
 export interface PropertyResponse {
@@ -30,6 +37,14 @@ export interface PropertyResponse {
   message?: string;
   items?: Property[];
   totalPages?: number;
+  total?: number;
+  perPage?: number;
+  data?: Property[];
+  meta?: {
+    totalPages?: number;
+    total?: number;
+    perPage?: number;
+  };
 }
 
 export interface PropertyCardProps {

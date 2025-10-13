@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, useCallback, useMemo, useState } from "react";
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,6 +16,7 @@ import PropertyCreatePhotosCard from "../components/propertyCreatePhotosCard";
 import usePropertyCreateOptions from "./usePropertyCreateOptions";
 import {
   PropertyFormValues,
+  PropertyLocationDetails,
   PropertyMapPosition,
 } from "@/interface/view/properties.types";
 
@@ -44,7 +45,17 @@ export default function CreatePropertyView() {
     control,
     handleSubmit,
     formState: { errors },
-  } = useForm<PropertyFormValues>({ resolver: zodResolver(schema) });
+    setValue,
+    getValues,
+  } = useForm<PropertyFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: "",
+      description: "",
+      categoryId: "",
+      cityId: "",
+    },
+  });
 
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
@@ -54,6 +65,21 @@ export default function CreatePropertyView() {
   const [address, setAddress] = useState("");
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
+  const [addressDetails, setAddressDetails] = useState<PropertyLocationDetails>({});
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [cityHelper, setCityHelper] = useState(
+    "Select a location on the map to populate the city automatically."
+  );
+  const [cityHelperVariant, setCityHelperVariant] = useState<"info" | "error">(
+    "info"
+  );
+  const locationRequestRef = useRef(0);
+  const lastLocationRef = useRef<{
+    lat: number;
+    lng: number;
+    displayName: string;
+    candidates: string[];
+  } | null>(null);
 
   const uploadAll = useCallback(async (): Promise<string[]> => {
     const urls: string[] = [];
@@ -87,11 +113,189 @@ export default function CreatePropertyView() {
     setPreviews((prev) => [...prev, ...arr.map((file) => URL.createObjectURL(file))]);
   };
 
-  const handleMapChange = ({ lat, lng, address }: PropertyMapPosition): void => {
-    setLat(lat.toString());
-    setLng(lng.toString());
-    if (address) setAddress(address);
-  };
+  const matchCity = useCallback(
+    (candidates: string[], fallback?: string) => {
+      if (!cities.length) return undefined;
+      const normalizedCities = cities.map((city) => ({
+        ...city,
+        normalized: city.name.toLowerCase(),
+      }));
+
+      const cleanedCandidates = candidates
+        .map((candidate) => candidate?.toLowerCase().trim())
+        .filter((candidate): candidate is string => Boolean(candidate));
+
+      for (const candidate of cleanedCandidates) {
+        const match = normalizedCities.find((city) => city.normalized === candidate);
+        if (match) return match;
+      }
+
+      for (const candidate of cleanedCandidates) {
+        const match = normalizedCities.find(
+          (city) =>
+            city.normalized.includes(candidate) || candidate.includes(city.normalized)
+        );
+        if (match) return match;
+      }
+
+      if (fallback) {
+        const fallbackLower = fallback.toLowerCase();
+        const match = normalizedCities.find((city) =>
+          fallbackLower.includes(city.normalized)
+        );
+        if (match) return match;
+      }
+
+      return undefined;
+    },
+    [cities]
+  );
+
+  const reverseGeocode = useCallback(
+    async (latValue: number, lngValue: number, fallbackAddress?: string) => {
+      const requestId = ++locationRequestRef.current;
+      setLocationLoading(true);
+      setCityHelper("Detecting city from the selected location...");
+      setCityHelperVariant("info");
+
+      try {
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latValue}&lon=${lngValue}`,
+          {
+            headers: {
+              "Accept-Language": "en",
+              "User-Agent": "restify-frontend/1.0 (https://restify.app)",
+            },
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to resolve address from coordinates");
+        }
+
+        const result: {
+          display_name?: string;
+          address?: Record<string, string>;
+        } = await response.json();
+
+        const displayName = result.display_name || fallbackAddress || "";
+        if (displayName) {
+          setAddress(displayName);
+        }
+
+        const addressComponents = result.address || {};
+        const candidates = [
+          addressComponents.city,
+          addressComponents.city_district,
+          addressComponents.town,
+          addressComponents.municipality,
+          addressComponents.village,
+          addressComponents.suburb,
+          addressComponents.county,
+          addressComponents.state_district,
+          addressComponents.state,
+        ].filter((value): value is string => Boolean(value));
+
+        setAddressDetails({
+          city:
+            addressComponents.city ||
+            addressComponents.town ||
+            addressComponents.municipality,
+          district:
+            addressComponents.suburb ||
+            addressComponents.city_district ||
+            addressComponents.village ||
+            addressComponents.county,
+          province:
+            addressComponents.state_district ||
+            addressComponents.state ||
+            addressComponents.region,
+          country: addressComponents.country,
+          postalCode: addressComponents.postcode,
+        });
+
+        lastLocationRef.current = {
+          lat: latValue,
+          lng: lngValue,
+          displayName,
+          candidates,
+        };
+
+        const matchedCity = matchCity(candidates, displayName);
+        if (matchedCity) {
+          if (getValues("cityId") !== matchedCity.id) {
+            setValue("cityId", matchedCity.id, { shouldValidate: true });
+          }
+          setCityHelper(
+            `City locked to ${matchedCity.name}. Move the map pin to change it.`
+          );
+          setCityHelperVariant("info");
+        } else if (!cities.length) {
+          setCityHelper(
+            "City options are still loading. The city will be locked once available."
+          );
+          setCityHelperVariant("info");
+        } else {
+          setValue("cityId", "", { shouldValidate: true });
+          setCityHelper(
+            "We couldn't detect the city for this location. Please move the map pin closer to the desired city."
+          );
+          setCityHelperVariant("error");
+        }
+      } catch (error) {
+        console.error("reverse geocoding failed", error);
+        if (fallbackAddress) {
+          setAddress(fallbackAddress);
+        }
+        setAddressDetails({});
+        setValue("cityId", "", { shouldValidate: true });
+        setCityHelper(
+          "Unable to resolve the address. Please try selecting the location again."
+        );
+        setCityHelperVariant("error");
+      } finally {
+        if (locationRequestRef.current === requestId) {
+          setLocationLoading(false);
+        }
+      }
+    },
+    [cities.length, getValues, matchCity, setValue]
+  );
+
+  const handleMapChange = useCallback(
+    ({ lat: newLat, lng: newLng, address: providedAddress }: PropertyMapPosition) => {
+      if (!Number.isFinite(newLat) || !Number.isFinite(newLng)) {
+        return;
+      }
+
+      const latString = newLat.toString();
+      const lngString = newLng.toString();
+      setLat(latString);
+      setLng(lngString);
+      setAddressDetails({});
+
+      if (providedAddress) {
+        setAddress(providedAddress);
+      }
+
+      void reverseGeocode(newLat, newLng, providedAddress);
+    },
+    [reverseGeocode]
+  );
+
+  useEffect(() => {
+    if (!cities.length || !lastLocationRef.current) return;
+
+    const { candidates, displayName } = lastLocationRef.current;
+    const matchedCity = matchCity(candidates, displayName);
+    if (matchedCity && getValues("cityId") !== matchedCity.id) {
+      setValue("cityId", matchedCity.id, { shouldValidate: true });
+      setCityHelper(
+        `City locked to ${matchedCity.name}. Move the map pin to change it.`
+      );
+      setCityHelperVariant("info");
+    }
+  }, [cities, getValues, matchCity, setValue]);
 
   const onSubmit = async (values: PropertyFormValues): Promise<void> => {
     try {
@@ -157,12 +361,18 @@ export default function CreatePropertyView() {
             categories={categories}
             cities={cities}
             loadingOptions={loadingOptions}
+            cityDisabled
+            cityHelper={cityHelper}
+            cityHelperVariant={cityHelperVariant}
+            cityLoading={locationLoading}
           />
 
           <PropertyCreateLocationCard
             address={address}
             lat={lat}
             lng={lng}
+            loading={locationLoading}
+            details={addressDetails}
             onAddressChange={setAddress}
             onPositionChange={handleMapChange}
           />

@@ -57,3 +57,11 @@ export interface PropertyMapPosition {
   lng: number;
   address?: string;
 }
+
+export interface PropertyLocationDetails {
+  city?: string;
+  district?: string;
+  province?: string;
+  country?: string;
+  postalCode?: string;
+}

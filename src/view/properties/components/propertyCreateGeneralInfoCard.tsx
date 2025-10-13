@@ -1,4 +1,5 @@
 import { Control, Controller, FieldErrors } from "react-hook-form";
+import { Loader2 } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,10 @@ interface PropertyCreateGeneralInfoCardProps {
   categories: PropertyOption[];
   cities: PropertyOption[];
   loadingOptions: boolean;
+  cityDisabled?: boolean;
+  cityHelper?: string | null;
+  cityHelperVariant?: "info" | "error";
+  cityLoading?: boolean;
 }
 
 export default function PropertyCreateGeneralInfoCard({
@@ -23,6 +28,10 @@ export default function PropertyCreateGeneralInfoCard({
   categories,
   cities,
   loadingOptions,
+  cityDisabled = false,
+  cityHelper = null,
+  cityHelperVariant = "info",
+  cityLoading = false,
 }: PropertyCreateGeneralInfoCardProps) {
   return (
     <Card className="rounded-3xl shadow-sm">
@@ -86,7 +95,7 @@ export default function PropertyCreateGeneralInfoCard({
             <select
               {...field}
               className="w-full border rounded-xl p-2 bg-[#FFFAFA]"
-              disabled={loadingOptions}
+              disabled={loadingOptions || cityDisabled || cityLoading}
             >
               <option value="">Select city</option>
               {cities.map((city) => (
@@ -97,6 +106,21 @@ export default function PropertyCreateGeneralInfoCard({
             </select>
           )}
         />
+        {cityLoading && (
+          <p className="flex items-center gap-2 text-xs text-gray-500">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            Detecting city from the selected location...
+          </p>
+        )}
+        {cityHelper && (
+          <p
+            className={`text-xs ${
+              cityHelperVariant === "error" ? "text-red-600" : "text-gray-500"
+            }`}
+          >
+            {cityHelper}
+          </p>
+        )}
         {errors.cityId && (
           <p className="text-xs text-red-600">{errors.cityId.message}</p>
         )}
