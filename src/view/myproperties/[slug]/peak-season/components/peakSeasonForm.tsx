@@ -53,11 +53,12 @@ export default function PeakSeasonForm({
   saving,
   editingRule,
 }: PeakSeasonFormProps) {
-  const { range } = form;
   const selectedRange = useMemo(() => {
-    if (!range.from || !range.to) return null;
-    return `${range.from.toLocaleDateString("id-ID")} - ${range.to.toLocaleDateString("id-ID")}`;
-  }, [range.from, range.to]);
+    const from = form.range?.from;
+    const to = form.range?.to;
+    if (!from || !to) return null;
+    return `${from.toLocaleDateString("id-ID")} - ${to.toLocaleDateString("id-ID")}`;
+  }, [form.range?.from, form.range?.to]);
 
   const handleAvailabilityChange = (value: string) => {
     setForm((prev) => ({

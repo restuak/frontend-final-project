@@ -15,7 +15,7 @@ import {
 import { normalizePeakSeasonResponse } from "@/lib/peakSeason";
 
 const EMPTY_FORM: PeakSeasonFormState = {
-  range: {},
+  range: undefined,
   availability: "OPEN",
   adjustmentType: "NOMINAL",
   adjustmentValue: "",
@@ -110,7 +110,8 @@ export function usePeakSeasonManagement(slug: string) {
 
   const preparePayload = useCallback(
     (state: PeakSeasonFormState): PeakSeasonPayload | null => {
-      const { from, to } = state.range;
+      const from = state.range?.from;
+      const to = state.range?.to;
       if (!from || !to) return null;
       const start = toIso(from);
       const end = toIso(to);
@@ -290,7 +291,8 @@ export function usePeakSeasonManagement(slug: string) {
   }, [calendarDays]);
 
   const applyOverridesTemplate = useCallback(() => {
-    const { from, to } = form.range;
+    const from = form.range?.from;
+    const to = form.range?.to;
     const dates = getDateRangeDays(from, to);
     if (!dates.length) {
       setForm((prev) => ({
@@ -350,23 +352,28 @@ export function usePeakSeasonManagement(slug: string) {
   }, []);
 
   const setRange = useCallback((from?: Date, to?: Date) => {
-    setForm((prev) => ({
-      ...prev,
-      range: { from, to },
-    }));
-    if (form.applyIndividually) {
-      const dates = getDateRangeDays(from, to);
-      setForm((prev) => ({
+    setForm((prev) => {
+      const nextRange = from ? { from, to } : undefined;
+      if (!prev.applyIndividually) {
+        return {
+          ...prev,
+          range: nextRange,
+        };
+      }
+
+      const dates = getDateRangeDays(nextRange?.from, nextRange?.to);
+      return {
         ...prev,
+        range: nextRange,
         overrides: dates.map((date) => ({
           date: toIso(date) as string,
           availability: prev.availability,
           adjustmentType: prev.adjustmentType,
           adjustmentValue: prev.adjustmentValue,
         })),
-      }));
-    }
-  }, [form.applyIndividually]);
+      };
+    });
+  }, []);
 
   return {
     rules,

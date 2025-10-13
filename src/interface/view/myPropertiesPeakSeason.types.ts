@@ -1,3 +1,5 @@
+import type { DateRange } from "react-day-picker";
+
 export type PeakRateAdjustmentType = "NOMINAL" | "PERCENTAGE";
 
 export type PeakAvailabilityState = "OPEN" | "CLOSED";
@@ -47,10 +49,7 @@ export interface PeakSeasonFormOverridesEntry {
 }
 
 export interface PeakSeasonFormState {
-  range: {
-    from?: Date;
-    to?: Date;
-  };
+  range: DateRange | undefined;
   availability: PeakAvailabilityState;
   adjustmentType: PeakRateAdjustmentType;
   adjustmentValue: string;
