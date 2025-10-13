@@ -9,11 +9,14 @@ import PropertyDetailGallery from "../components/propertyDetailGallery";
 import PropertyDetailInfo from "../components/propertyDetailInfo";
 import PropertyImageLightbox from "../components/propertyImageLightbox";
 import PropertyRoomList from "../components/propertyRoomList";
+import PropertyPeakSeasonSummary from "../components/propertyPeakSeasonSummary";
 import {
   PropertyDateRangeSelection,
   PropertyDetail,
 } from "@/interface/view/properties.types";
+import { PeakSeasonCalendarDay, PeakSeasonCalendarResponse } from "@/interface/view/myPropertiesPeakSeason.types";
 import { RangeKeyDict } from "react-date-range";
+import { normalizePeakSeasonResponse } from "@/lib/peakSeason";
 
 export default function PropertiesDetailView() {
   const { slug } = useParams<{ slug: string }>();
@@ -28,6 +31,8 @@ export default function PropertiesDetailView() {
       key: "selection",
     },
   ]);
+  const [peakDays, setPeakDays] = useState<PeakSeasonCalendarDay[]>([]);
+  const [peakLoading, setPeakLoading] = useState(true);
 
   useEffect(() => {
     if (!slug) return;
@@ -44,7 +49,36 @@ export default function PropertiesDetailView() {
       }
     };
 
+    const fetchPeakSeason = async (): Promise<void> => {
+      setPeakLoading(true);
+      try {
+        const response = await fetch(`${BE_URL}api/properties/${slug}/peak`, {
+          cache: "no-store",
+        });
+        let data: PeakSeasonCalendarResponse | undefined;
+        try {
+          data = (await response.json()) as PeakSeasonCalendarResponse;
+        } catch (error) {
+          console.error("Failed to parse peak season response:", error);
+        }
+
+        if (!response.ok) {
+          setPeakDays([]);
+          return;
+        }
+
+        const normalized = normalizePeakSeasonResponse(data);
+        setPeakDays(normalized.days);
+      } catch (error) {
+        console.error("Failed to fetch peak season calendar:", error);
+        setPeakDays([]);
+      } finally {
+        setPeakLoading(false);
+      }
+    };
+
     void fetchDetail();
+    void fetchPeakSeason();
   }, [slug]);
 
   const selectedRoomObj = useMemo(
@@ -109,6 +143,8 @@ export default function PropertiesDetailView() {
             onSelect={setSelectedRoom}
             onImageClick={setPopupImage}
           />
+
+          <PropertyPeakSeasonSummary days={peakDays} loading={peakLoading} />
         </div>
 
         <PropertyBookingSidebar

@@ -15,20 +15,43 @@ import {
 import MyPropertiesLoadingState from "./components/myPropertiesLoadingState";
 import MyPropertiesEmptyState from "./components/myPropertiesEmptyState";
 import PropertiesGrid from "./components/propertiesGrid";
+import { UserRole } from "@/interface/auth.types";
 
 export default function MyPropertiesView() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
-  const { token } = useAuthStore();
+  const [error, setError] = useState<string | null>(null);
+  const { token, user, restoreSession } = useAuthStore();
   const { showLoading, hideLoading } = useLoadingStore();
 
   /* ===================================================
      Fetch Tenant Properties
   =================================================== */
   const fetchProperties = useCallback(async () => {
+    if (!token) {
+      setProperties([]);
+      setTotalPages(1);
+      setError("Please sign in as a tenant to manage your properties.");
+      setLoading(false);
+      return;
+    }
+
+    if (!user) {
+      return;
+    }
+
+    if (user.role !== UserRole.TENANT) {
+      setProperties([]);
+      setTotalPages(1);
+      setError("This page is only available for tenant accounts.");
+      setLoading(false);
+      return;
+    }
+
     showLoading();
+    setError(null);
     setLoading(true);
     try {
       const res = await fetch(
@@ -39,25 +62,85 @@ export default function MyPropertiesView() {
         }
       );
 
+      if (res.status === 401 || res.status === 403) {
+        setProperties([]);
+        setTotalPages(1);
+        setError("Your session has expired. Please sign in again.");
+        return;
+      }
+
       const data: PropertyResponse = await res.json();
-      if (res.ok && data.items) {
-        setProperties(data.items);
-        setTotalPages(data.totalPages ?? 1);
+      if (res.ok) {
+        const rawItems = Array.isArray(data.items)
+          ? data.items
+          : Array.isArray(data.data)
+          ? data.data
+          : [];
+
+        const filteredItems = rawItems.filter((property) => {
+          const ownerId =
+            property.tenant_id ??
+            property.tenantId ??
+            property.user_id ??
+            property.userId ??
+            property.owner_id ??
+            property.ownerId ??
+            property.tenant?.id ??
+            property.user?.id ??
+            property.owner?.id;
+
+          return ownerId ? ownerId === user.id : true;
+        });
+
+        setProperties(filteredItems);
+
+        const totalPagesFromResponse =
+          data.totalPages ?? data.meta?.totalPages ?? null;
+
+        if (
+          totalPagesFromResponse !== null &&
+          !Number.isNaN(Number(totalPagesFromResponse))
+        ) {
+          setTotalPages(Math.max(1, Math.ceil(Number(totalPagesFromResponse))));
+        } else {
+          const totalItems =
+            typeof data.total === "number"
+              ? data.total
+              : typeof data.meta?.total === "number"
+              ? data.meta.total
+              : filteredItems.length;
+          const perPage =
+            typeof data.perPage === "number"
+              ? data.perPage
+              : typeof data.meta?.perPage === "number"
+              ? data.meta.perPage
+              : filteredItems.length || 1;
+
+          setTotalPages(Math.max(1, Math.ceil(totalItems / perPage)));
+        }
       } else {
         setProperties([]);
+        setTotalPages(1);
+        setError(data.message || "Failed to fetch properties.");
       }
     } catch (err) {
       console.error("Failed to fetch properties:", err);
       setProperties([]);
+      setTotalPages(1);
+      setError("Failed to fetch properties. Please try again later.");
     } finally {
       hideLoading();
       setLoading(false);
     }
-  }, [hideLoading, page, showLoading, token]);
+  }, [hideLoading, page, showLoading, token, user]);
 
   useEffect(() => {
+    if (token && !user) {
+      void restoreSession();
+      return;
+    }
     void fetchProperties();
-  }, [fetchProperties]);
+  }, [fetchProperties, restoreSession, token, user]);
 
   /* ===================================================
      Delete Property
@@ -114,9 +197,15 @@ export default function MyPropertiesView() {
         </Link>
       </div>
 
+      {error && (
+        <div className="mb-8 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
       {/* ===== Empty State ===== */}
       {properties.length === 0 ? (
-        <MyPropertiesEmptyState />
+        error ? null : <MyPropertiesEmptyState />
       ) : (
         <PropertiesGrid
           properties={properties}

@@ -2,16 +2,46 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { MapPin, Users, BedDouble, Trash2, Edit2, Eye } from "lucide-react";
+import {
+  MapPin,
+  Users,
+  BedDouble,
+  Trash2,
+  Edit2,
+  Eye,
+  DoorOpen,
+  CalendarRange,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BE_URL } from "@/configs/config";
 import { PropertyCardProps } from "@/interface/view/myProperties.types";
 
 const FALLBACK_IMAGE_URL =
   "https://res.cloudinary.com/dhunj7sj0/image/upload/v1699734380/noimage-restify.jpg";
 
 export default function PropertyCard({ property, onDelete }: PropertyCardProps) {
-  const coverImage =
-    property.pictures?.[0]?.url || property.header_photo || FALLBACK_IMAGE_URL;
+  const resolveImageUrl = (value?: string | null) => {
+    if (!value) return null;
+    if (/^https?:\/\//i.test(value)) return value;
+    const base = BE_URL.replace(/\/$/, "");
+    const path = value.replace(/^\//, "");
+    return `${base}/${path}`;
+  };
+
+  const firstPicture = property.pictures?.[0];
+  const firstPictureUrl =
+    typeof firstPicture === "string" ? firstPicture : firstPicture?.url;
+
+  const candidateUrl =
+    resolveImageUrl(firstPictureUrl) ||
+    resolveImageUrl(property.header_photo) ||
+    FALLBACK_IMAGE_URL;
+
+  const isAllowedRemote = /^https?:\/\/(res\.cloudinary\.com|images\.unsplash\.com|source\.unsplash\.com|localhost)/i.test(
+    candidateUrl
+  );
+
+  const coverImage = isAllowedRemote ? candidateUrl : FALLBACK_IMAGE_URL;
   return (
     <div className="border rounded-2xl bg-white shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden group">
       <div className="relative">
@@ -70,6 +100,24 @@ export default function PropertyCard({ property, onDelete }: PropertyCardProps) 
           <Link href={`/properties/${property.slug}`}>
             <Button variant="outline" size="sm" className="flex gap-1">
               <Eye size={14} /> View
+            </Button>
+          </Link>
+          <Link href={`/dashboard/myproperties/${property.slug}/peak-season`}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex gap-1 text-[#7C3AED] border-[#7C3AED] hover:bg-[#F4F0FF]"
+            >
+              <CalendarRange size={14} /> Peak Season
+            </Button>
+          </Link>
+          <Link href={`/dashboard/myproperties/${property.slug}/room`}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex gap-1 text-[#C53678] border-[#C53678] hover:bg-[#FFF3F8]"
+            >
+              <DoorOpen size={14} /> Room Management
             </Button>
           </Link>
           <Link href={`/dashboard/myproperties/${property.slug}/edit`}>
